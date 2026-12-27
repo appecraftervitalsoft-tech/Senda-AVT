@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,19 +19,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,25 +40,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.senda.launcher.model.AppNotificationItem
 import com.senda.launcher.model.InstalledApp
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AvtHomeTab(
     timeText: String,
@@ -67,362 +64,408 @@ fun AvtHomeTab(
     monochromeIcons: Boolean,
     missBubble: String?,
     onMissClick: () -> Unit,
-    searchQuery: String,
-    onSearchQueryChange: (String) -> Unit,
     onOpenAppsTab: () -> Unit,
     onOpenTimelineTab: () -> Unit,
-    homeGridApps: List<InstalledApp>,
+    onOpenSettingsTab: () -> Unit,
+    onEditPinnedApps: () -> Unit,
+    onSwapDockSlot: (Int) -> Unit,
+    pinnedApps: List<InstalledApp>,
+    recentApps: List<InstalledApp>,
     dockApps: List<InstalledApp>,
     notifCountByPkg: Map<String, Int>,
-    notifications: List<AppNotificationItem>,
     branches: List<AvtBranch>,
     onToggleBranch: (String) -> Unit,
     onClockClick: () -> Unit,
     onLaunchApp: (String) -> Unit,
     onLongPressPin: (InstalledApp) -> Unit,
-    onOpenNotification: (AppNotificationItem) -> Unit,
-    onDismissNotification: (String) -> Unit,
     loadIcon: (String) -> ImageBitmap?
 ) {
     val scrollState = rememberScrollState()
     val pendingBranches = remember(branches) { sortBranchesByTime(branches).filter { !it.completed } }
+    var dragUpTotal by remember { mutableFloatStateOf(0f) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 18.dp)
-            .padding(top = 12.dp, bottom = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragUpTotal = 0f },
+                    onDragCancel = { dragUpTotal = 0f },
+                    onDragEnd = {
+                        if (dragUpTotal < -160f) {
+                            onOpenAppsTab()
+                        }
+                        dragUpTotal = 0f
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        dragUpTotal += dragAmount
+                    }
+                )
+            }
     ) {
-        // Centered monospace date + huge clock
+        // Scrollable main stack in the exact requested order
         Column(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .clickable(onClick = onClockClick)
-                .padding(top = 6.dp),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 18.dp)
+                .padding(top = 6.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = dateLabel,
-                color = AvtColors.Gold,
-                fontSize = 13.sp,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 0.6.sp
-            )
-            Text(
-                text = timeText,
-                color = AvtColors.Cream,
-                fontSize = 62.sp,
-                lineHeight = 66.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = (-1.5).sp
-            )
-        }
+            // Subtle top utility corners: small Apps grid (left) & small Settings gear (right)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x8018120B))
+                        .border(1.dp, Color(0x33DAAF72), RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenAppsTab),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AvtGridIcon(tint = AvtColors.Gold, size = 16.dp)
+                }
 
-        // Full animated hero Miss Minutes
-        if (showMissMinutes) {
-            Box(
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0x8018120B))
+                        .border(1.dp, Color(0x33DAAF72), RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenSettingsTab),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AvtSettingsIcon(tint = AvtColors.AmberBright, size = 17.dp)
+                }
+            }
+
+            // 1. Hora digital
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                MissMinutesHero(
-                    currentTimeMillis = currentTimeMillis,
-                    size = 186.dp,
-                    speaking = missBubble != null,
-                    onClick = onMissClick
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = missBubble != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.TopCenter)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color(0xF01B140C))
-                            .border(1.dp, AvtColors.Amber.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = missBubble.orEmpty(),
-                            color = AvtColors.Cream,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        } else {
-            Spacer(modifier = Modifier.height(14.dp))
-        }
-
-        // Pill search bar with right "Cajón" button
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp, bottom = 18.dp)
-                .height(48.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color(0xE018120B))
-                .border(1.dp, Color(0x47DAAF72), RoundedCornerShape(50))
-                .padding(start = 16.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AvtSearchIcon(tint = AvtColors.Gold, size = 17.dp)
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = "Buscar apps...",
-                        color = AvtColors.Placeholder,
-                        fontSize = 14.sp
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    singleLine = true,
-                    textStyle = TextStyle(color = AvtColors.Cream, fontSize = 14.sp),
-                    cursorBrush = SolidColor(AvtColors.AmberBright),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onOpenAppsTab() }),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(AvtColors.SurfaceChip)
-                    .clickable(onClick = onOpenAppsTab)
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                    .clickable(onClick = onClockClick),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Cajón",
-                    color = AvtColors.AmberBright,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    text = dateLabel,
+                    color = AvtColors.Gold,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp
+                )
+                Text(
+                    text = timeText,
+                    color = AvtColors.Cream,
+                    fontSize = 60.sp,
+                    lineHeight = 64.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = (-1.5).sp
                 )
             }
-        }
 
-        // 4x2 Home Screen App Grid (real installed apps + notification badges)
-        val gridRows = remember(homeGridApps) { homeGridApps.take(8).chunked(4) }
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            gridRows.forEach { rowApps ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+            // 2. Miss Minutes
+            if (showMissMinutes) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    rowApps.forEach { app ->
+                    MissMinutesHero(
+                        currentTimeMillis = currentTimeMillis,
+                        size = 176.dp,
+                        speaking = missBubble != null,
+                        onClick = onMissClick
+                    )
+                    AnimatedVisibility(
+                        visible = missBubble != null,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xF21B140C))
+                                .border(1.dp, AvtColors.Amber.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = missBubble.orEmpty(),
+                                color = AvtColors.Cream,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 3. 4 apps fijadas a elección
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Fijadas",
+                    color = AvtColors.Gold,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp
+                )
+                Text(
+                    text = "Editar",
+                    color = AvtColors.AmberBright,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable(onClick = onEditPinnedApps)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (slot in 0 until 4) {
+                    val app = pinnedApps.getOrNull(slot)
+                    if (app != null) {
                         AvtGridTile(
                             app = app,
                             badgeCount = notifCountByPkg[app.packageName] ?: 0,
                             monochromeIcons = monochromeIcons,
-                            tileSize = 58.dp,
+                            tileSize = 56.dp,
                             loadIcon = loadIcon,
                             onClick = { onLaunchApp(app.packageName) },
-                            onLongClick = { onLongPressPin(app) },
+                            onLongClick = onEditPinnedApps,
                             modifier = Modifier.weight(1f)
                         )
-                    }
-                    repeat(4 - rowApps.size) {
-                        Spacer(modifier = Modifier.weight(1f))
+                    } else {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(17.dp))
+                                    .background(Color(0x9918120B))
+                                    .border(1.dp, Color(0x47E88528), RoundedCornerShape(17.dp))
+                                    .clickable(onClick = onEditPinnedApps),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AvtPlusIcon(tint = AvtColors.AmberBright.copy(alpha = 0.8f), size = 20.dp)
+                            }
+                            Text(
+                                text = "Fijar",
+                                color = AvtColors.Muted,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-        // Compact Divergencias Temporales Widget Card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xDB18120B))
-                .border(1.dp, Color(0x40E88528), RoundedCornerShape(10.dp))
-        ) {
+            // 4. 4 apps últimas usadas que no coincidan con las fijadas
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onOpenTimelineTab)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.Start,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AvtBranchIcon(tint = AvtColors.AmberBright, size = 16.dp)
-                    Text(
-                        text = "Divergencias Temporales",
-                        color = AvtColors.AmberBright,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.2.sp
+                Text(
+                    text = "Recientes",
+                    color = AvtColors.Gold,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                recentApps.take(4).forEach { app ->
+                    AvtGridTile(
+                        app = app,
+                        badgeCount = notifCountByPkg[app.packageName] ?: 0,
+                        monochromeIcons = monochromeIcons,
+                        tileSize = 56.dp,
+                        loadIcon = loadIcon,
+                        onClick = { onLaunchApp(app.packageName) },
+                        onLongClick = { onLongPressPin(app) },
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "${pendingBranches.size}",
-                        color = AvtColors.Gold,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace
-                    )
-                    AvtArrowRightIcon(tint = AvtColors.Gold, size = 14.dp)
+                repeat((4 - recentApps.take(4).size).coerceAtLeast(0)) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
 
-            HorizontalDivider(color = Color(0x1FDAAF72))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            AvtMiniTimelineStrand(
-                branches = pendingBranches,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenTimelineTab)
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-                    .height(34.dp)
-            )
-
-            if (pendingBranches.isNotEmpty()) {
-                pendingBranches.take(2).forEach { branch ->
-                    HorizontalDivider(color = Color(0x1ADAAF72))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = branch.time,
-                                color = AvtColors.AmberBright,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
-                            Text(
-                                text = branch.title,
-                                color = AvtColors.Cream,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onToggleBranch(branch.id) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AvtCheckIcon(tint = AvtColors.Gold, size = 15.dp)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Compact live notifications (only shown when real notifications exist)
-        if (notifications.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(12.dp))
+            // 5. Divergencias Temporales
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xD618120B))
-                    .border(1.dp, AvtColors.Border, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .background(Color(0xDB18120B))
+                    .border(1.dp, Color(0x40E88528), RoundedCornerShape(10.dp))
             ) {
-                notifications.take(3).forEach { notif ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenTimelineTab)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenNotification(notif) }
-                            .padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        AvtBranchIcon(tint = AvtColors.AmberBright, size = 16.dp)
+                        Text(
+                            text = "Divergencias Temporales",
+                            color = AvtColors.AmberBright,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "${pendingBranches.size}",
+                            color = AvtColors.Gold,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        AvtArrowRightIcon(tint = AvtColors.Gold, size = 14.dp)
+                    }
+                }
+
+                HorizontalDivider(color = Color(0x1FDAAF72))
+
+                AvtMiniTimelineStrand(
+                    branches = pendingBranches,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenTimelineTab)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .height(34.dp)
+                )
+
+                if (pendingBranches.isNotEmpty()) {
+                    pendingBranches.take(2).forEach { branch ->
+                        HorizontalDivider(color = Color(0x1ADAAF72))
                         Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            AvtBellIcon(tint = AvtColors.AmberBright, size = 14.dp)
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 Text(
-                                    text = "${notif.appLabel} · ${notif.title}",
-                                    color = AvtColors.Cream,
+                                    text = branch.time,
+                                    color = AvtColors.AmberBright,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text(
+                                    text = branch.title,
+                                    color = AvtColors.Cream,
+                                    fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (notif.text.isNotBlank()) {
-                                    Text(
-                                        text = notif.text,
-                                        color = AvtColors.Muted,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onToggleBranch(branch.id) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AvtCheckIcon(tint = AvtColors.Gold, size = 15.dp)
                             }
                         }
-                        Text(
-                            text = "×",
-                            color = AvtColors.Gold,
-                            fontSize = 16.sp,
-                            modifier = Modifier
-                                .clickable { onDismissNotification(notif.key) }
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
                     }
                 }
             }
         }
 
-        // Signature floating Android Dock
-        if (dockApps.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(14.dp))
+        // 6. Dock fijo personalizable (siempre anclado abajo, mantener pulsado para cambiar app)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 18.dp)
+                .padding(bottom = 12.dp, top = 4.dp)
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xEB1B130B))
-                    .border(1.dp, Color(0x4DE88528), RoundedCornerShape(24.dp))
+                    .background(Color(0xF01B130B))
+                    .border(1.dp, Color(0x52E88528), RoundedCornerShape(24.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                dockApps.take(4).forEach { app ->
-                    AvtSquircleIcon(
-                        packageName = app.packageName,
-                        fallbackInitial = app.label.take(1).uppercase(),
-                        monochromeIcons = monochromeIcons,
-                        size = 50.dp,
-                        badgeCount = notifCountByPkg[app.packageName] ?: 0,
-                        loadIcon = loadIcon,
-                        onClick = { onLaunchApp(app.packageName) },
-                        onLongClick = { onLongPressPin(app) }
-                    )
+                for (slotIndex in 0 until 4) {
+                    val app = dockApps.getOrNull(slotIndex)
+                    if (app != null) {
+                        AvtSquircleIcon(
+                            packageName = app.packageName,
+                            fallbackInitial = app.label.take(1).uppercase(),
+                            monochromeIcons = monochromeIcons,
+                            size = 52.dp,
+                            badgeCount = notifCountByPkg[app.packageName] ?: 0,
+                            loadIcon = loadIcon,
+                            onClick = { onLaunchApp(app.packageName) },
+                            onLongClick = { onSwapDockSlot(slotIndex) }
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(Color(0x9918120B))
+                                .border(1.dp, Color(0x47E88528), RoundedCornerShape(17.dp))
+                                .clickable { onSwapDockSlot(slotIndex) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AvtPlusIcon(tint = AvtColors.AmberBright.copy(alpha = 0.8f), size = 20.dp)
+                        }
+                    }
                 }
             }
         }

@@ -1,6 +1,7 @@
 package com.senda.launcher.ui
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,6 +111,12 @@ fun LauncherScreen(
     var secondsLeft by remember { mutableIntStateOf(25 * 60) }
     var isTimerRunning by remember { mutableStateOf(false) }
 
+    // Return to Inicio on hardware/gesture Back when inside secondary screen
+    BackHandler(enabled = activeTab != AvtTab.INICIO) {
+        activeTab = AvtTab.INICIO
+        onDrawerOpenChange(false)
+    }
+
     // Live clock state (1s when Miss Minutes or seconds are visible, else 60s)
     var currentTimeMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(clockTickMillis) {
@@ -191,15 +199,25 @@ fun LauncherScreen(
     val timeText = runCatching { timeFormat.format(now) }.getOrDefault("--:--")
     val dateLabel = runCatching { dateFormat.format(now).replaceFirstChar { it.uppercase() } }.getOrDefault("")
 
-    // Build real 8-app home grid: pinned first, then dock/recents/all visible
+    // Separate rows: 4 pinned apps + 4 most recently used apps strictly excluding the pinned ones
     val visibleApps = remember(apps) { apps.filter { !it.isHidden } }
-    val homeGridApps = remember(visibleApps, recentApps, dockApps) {
+    val pinnedRowApps = remember(visibleApps) {
+        visibleApps.filter { it.isPinned }.take(4)
+    }
+    val pinnedSet = remember(pinnedRowApps) {
+        pinnedRowApps.map { it.packageName }.toSet()
+    }
+    val recentRowApps = remember(recentApps, visibleApps, pinnedSet) {
         val result = LinkedHashMap<String, InstalledApp>()
-        visibleApps.filter { it.isPinned }.forEach { result[it.packageName] = it }
-        recentApps.forEach { if (result.size < 8) result.putIfAbsent(it.packageName, it) }
-        dockApps.forEach { if (result.size < 8) result.putIfAbsent(it.packageName, it) }
-        visibleApps.forEach { if (result.size < 8) result.putIfAbsent(it.packageName, it) }
-        result.values.take(8)
+        recentApps
+            .filter { !it.isHidden && it.packageName !in pinnedSet }
+            .forEach { if (result.size < 4) result.putIfAbsent(it.packageName, it) }
+        if (result.size < 4) {
+            visibleApps
+                .filter { it.packageName !in pinnedSet && it.packageName !in result }
+                .forEach { if (result.size < 4) result.putIfAbsent(it.packageName, it) }
+        }
+        result.values.take(4)
     }
     val effectiveDock = remember(dockApps, visibleApps) {
         if (dockApps.isNotEmpty()) dockApps.take(4) else visibleApps.take(4)
@@ -268,7 +286,26 @@ fun LauncherScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
             ) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (activeTab != AvtTab.INICIO) {
+                    AvtSecondaryTopBar(
+                        activeTab = activeTab,
+                        onBackHome = {
+                            activeTab = AvtTab.INICIO
+                            onDrawerOpenChange(false)
+                        },
+                        onSelectTab = { tab ->
+                            activeTab = tab
+                            onDrawerOpenChange(tab == AvtTab.APPS)
+                        }
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .let { if (activeTab != AvtTab.INICIO) it.navigationBarsPadding() else it }
+                ) {
                     when (activeTab) {
                         AvtTab.INICIO -> AvtHomeTab(
                             timeText = timeText,
@@ -281,32 +318,33 @@ fun LauncherScreen(
                                 missBubble = MISS_MINUTES_QUOTES[quoteIndex % MISS_MINUTES_QUOTES.size]
                                 quoteIndex += 1
                             },
-                            searchQuery = searchQuery,
-                            onSearchQueryChange = { searchQuery = it },
                             onOpenAppsTab = {
                                 activeTab = AvtTab.APPS
                                 onDrawerOpenChange(true)
                             },
                             onOpenTimelineTab = { activeTab = AvtTab.LINEA },
-                            homeGridApps = homeGridApps,
+                            onOpenSettingsTab = { activeTab = AvtTab.AJUSTES },
+                            onEditPinnedApps = { onOpenSettings("pinned") },
+                            onSwapDockSlot = onSwapDockSlot,
+                            pinnedApps = pinnedRowApps,
+                            recentApps = recentRowApps,
                             dockApps = effectiveDock,
                             notifCountByPkg = notifCountByPkg,
-                            notifications = notifications,
                             branches = avtState.branches,
                             onToggleBranch = { id ->
                                 updateAvt(
                                     avtState.copy(
-                                        branches = avtState.branches.map {
-                                            if (it.id == id) it.copy(completed = !it.completed) else it
-                                        }
+                                        branches = sortBranchesByTime(
+                                            avtState.branches.map {
+                                                if (it.id == id) it.copy(completed = !it.completed) else it
+                                            }
+                                        )
                                     )
                                 )
                             },
                             onClockClick = onClockClick,
                             onLaunchApp = onLaunchApp,
                             onLongPressPin = handlePinToggle,
-                            onOpenNotification = onOpenNotification,
-                            onDismissNotification = onDismissNotification,
                             loadIcon = loadIcon
                         )
 
@@ -406,15 +444,6 @@ fun LauncherScreen(
                         )
                     }
                 }
-
-                // Fixed 5-tab Android Bottom Nav Bar matching preview screenshot
-                AvtBottomNavBar(
-                    activeTab = activeTab,
-                    onSelect = { tab ->
-                        activeTab = tab
-                        onDrawerOpenChange(tab == AvtTab.APPS)
-                    }
-                )
             }
         }
 
@@ -444,7 +473,7 @@ fun LauncherScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 70.dp)
+                .padding(bottom = 86.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -465,51 +494,68 @@ fun LauncherScreen(
 }
 
 @Composable
-private fun AvtBottomNavBar(
+private fun AvtSecondaryTopBar(
     activeTab: AvtTab,
-    onSelect: (AvtTab) -> Unit
+    onBackHome: () -> Unit,
+    onSelectTab: (AvtTab) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AvtColors.NavBar)
-            .navigationBarsPadding()
+            .background(Color(0xD6140E09))
     ) {
-        HorizontalDivider(color = Color(0x33DAAF72))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp),
+                .height(48.dp)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AvtTab.entries.forEach { tab ->
-                val active = activeTab == tab
-                val tint = if (active) AvtColors.AmberBright else AvtColors.Muted
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable { onSelect(tab) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    when (tab) {
-                        AvtTab.INICIO -> AvtHomeIcon(tint, 19.dp)
-                        AvtTab.APPS -> AvtGridIcon(tint, 19.dp)
-                        AvtTab.LINEA -> AvtBranchIcon(tint, 19.dp)
-                        AvtTab.ENFOQUE -> AvtTimerIcon(tint, 19.dp)
-                        AvtTab.AJUSTES -> AvtSettingsIcon(tint, 19.dp)
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onBackHome)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                AvtHomeIcon(tint = AvtColors.AmberBright, size = 16.dp)
+                Text(
+                    text = "Inicio",
+                    color = AvtColors.AmberBright,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(AvtTab.APPS, AvtTab.LINEA, AvtTab.ENFOQUE, AvtTab.AJUSTES).forEach { tab ->
+                    val active = activeTab == tab
+                    val tint = if (active) AvtColors.AmberBright else AvtColors.Muted
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) AvtColors.SurfaceChip else Color.Transparent)
+                            .clickable { onSelectTab(tab) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        when (tab) {
+                            AvtTab.APPS -> AvtGridIcon(tint, 16.dp)
+                            AvtTab.LINEA -> AvtBranchIcon(tint, 16.dp)
+                            AvtTab.ENFOQUE -> AvtTimerIcon(tint, 16.dp)
+                            AvtTab.AJUSTES -> AvtSettingsIcon(tint, 16.dp)
+                            else -> {}
+                        }
                     }
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = tab.label,
-                        color = tint,
-                        fontSize = 10.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
-                    )
                 }
             }
         }
+        HorizontalDivider(color = Color(0x28DAAF72))
     }
 }
 

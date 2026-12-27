@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   BatteryFull,
   Check,
   GitBranch,
-  Home,
   LayoutGrid,
   Plus,
-  Search,
   Settings,
   Signal,
   Timer,
   Wifi,
+  X,
 } from 'lucide-react';
 import { AppIcon } from './components/AppIcon';
 import { AppModal } from './components/AppModal';
@@ -38,14 +38,6 @@ import type {
 import { playCompleteBell, playMissChime, playRelayClick } from './utils/audio';
 
 const STORAGE_KEY = 'senda_avt_state_v2';
-
-const NAV_ITEMS: { id: NavView; label: string }[] = [
-  { id: 'inicio', label: 'Inicio' },
-  { id: 'aplicaciones', label: 'Apps' },
-  { id: 'linea', label: 'Línea' },
-  { id: 'enfoque', label: 'Enfoque' },
-  { id: 'ajustes', label: 'Ajustes' },
-];
 
 function loadSavedState(): AppState {
   if (typeof window === 'undefined') return getInitialState();
@@ -113,6 +105,10 @@ export default function App() {
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingApp, setEditingApp] = useState<LauncherApp | null>(null);
+  const [isPinnedPickerOpen, setIsPinnedPickerOpen] = useState(false);
+  const [dockPickerSlot, setDockPickerSlot] = useState<number | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
 
   // Miss Minutes state (speech bubble appears briefly on interaction)
   const [quoteIndex, setQuoteIndex] = useState(0);
@@ -306,6 +302,70 @@ export default function App() {
     }));
   };
 
+  const handleTogglePinnedSlot = (id: string) => {
+    playRelayClick(state.settings.soundEnabled);
+    const target = state.apps.find((a) => a.id === id);
+    if (!target) return;
+    const currentlyPinnedNonDock = state.apps.filter((a) => a.favorite && !a.dock);
+    const isSelected = currentlyPinnedNonDock.some((a) => a.id === id);
+
+    if (isSelected) {
+      setState((current) => ({
+        ...current,
+        apps: current.apps.map((a) => (a.id === id ? { ...a, favorite: false } : a)),
+      }));
+      return;
+    }
+
+    if (currentlyPinnedNonDock.length >= 4) {
+      showToast('Máximo 4 apps fijadas');
+      return;
+    }
+
+    setState((current) => ({
+      ...current,
+      apps: current.apps.map((a) =>
+        a.id === id ? { ...a, favorite: true, dock: false } : a
+      ),
+    }));
+  };
+
+  const handleSwapDockSlot = (slotIndex: number, newAppId: string) => {
+    playRelayClick(state.settings.soundEnabled);
+    setState((current) => {
+      const currentDock = current.apps.filter((a) => a.dock).slice(0, 4);
+      const oldApp = currentDock[slotIndex];
+      const nextDockIds = currentDock.map((a) => a.id);
+      if (slotIndex < nextDockIds.length) {
+        if (nextDockIds.includes(newAppId)) {
+          const otherIdx = nextDockIds.indexOf(newAppId);
+          nextDockIds[otherIdx] = nextDockIds[slotIndex];
+          nextDockIds[slotIndex] = newAppId;
+        } else {
+          nextDockIds[slotIndex] = newAppId;
+        }
+      } else if (!nextDockIds.includes(newAppId)) {
+        nextDockIds.push(newAppId);
+      }
+      const nextDockSet = new Set(nextDockIds);
+      const updated: LauncherApp[] = current.apps.map((a) => ({
+        ...a,
+        dock: nextDockSet.has(a.id),
+      }));
+      const dockOrdered = nextDockIds
+        .map((id) => updated.find((a) => a.id === id))
+        .filter((a): a is LauncherApp => a !== undefined);
+      const rest = updated.filter((a) => !nextDockSet.has(a.id));
+      if (oldApp && oldApp.id === newAppId) return current;
+      return {
+        ...current,
+        apps: [...dockOrdered, ...rest],
+      };
+    });
+    setDockPickerSlot(null);
+    showToast('Dock actualizado');
+  };
+
   const handleDeleteApp = (id: string) => {
     playRelayClick(state.settings.soundEnabled);
     setState((current) => ({
@@ -415,10 +475,24 @@ export default function App() {
     () => state.apps.filter((a) => a.dock).slice(0, 4),
     [state.apps]
   );
-  const homeGridApps = useMemo(
-    () => state.apps.filter((a) => a.favorite && !a.dock).slice(0, 8),
+  const pinnedRowApps = useMemo(
+    () => state.apps.filter((a) => a.favorite && !a.dock).slice(0, 4),
     [state.apps]
   );
+  const pinnedIdSet = useMemo(
+    () => new Set(pinnedRowApps.map((a) => a.id)),
+    [pinnedRowApps]
+  );
+  const recentRowApps = useMemo(() => {
+    const candidates = state.apps.filter((a) => !pinnedIdSet.has(a.id));
+    const sorted = [...candidates].sort((a, b) => {
+      const timeA = a.lastLaunchedAt ? Date.parse(a.lastLaunchedAt) : 0;
+      const timeB = b.lastLaunchedAt ? Date.parse(b.lastLaunchedAt) : 0;
+      if (timeB !== timeA) return timeB - timeA;
+      return b.launches - a.launches;
+    });
+    return sorted.slice(0, 4);
+  }, [state.apps, pinnedIdSet]);
   const pendingBranches = useMemo(
     () => sortBranchesByTime(state.branches).filter((b) => !b.completed),
     [state.branches]
@@ -464,10 +538,10 @@ export default function App() {
         </>
       )}
 
-      {/* Android Status Bar (compact mobile) + 3-Zone Top Bar (desktop) */}
-      <header className="sticky top-0 z-40 border-b border-[#DAAF72]/14 bg-[#140E09]/88 backdrop-blur-md">
-        {/* Subtle Android status strip on small viewports */}
-        <div className="flex h-6 items-center justify-between px-4 text-[11px] font-mono text-[#C9A25E] md:hidden">
+      {/* Minimal Android Status Strip + Top Bar */}
+      <header className="sticky top-0 z-40">
+        {/* Compact status strip on small viewports */}
+        <div className="flex h-6 items-center justify-between bg-[#140E09]/70 px-4 text-[11px] font-mono text-[#C9A25E] backdrop-blur-sm md:hidden">
           <span>{clock.time}</span>
           <div className="flex items-center gap-1.5">
             <Signal className="h-3 w-3" aria-hidden="true" />
@@ -476,165 +550,232 @@ export default function App() {
           </div>
         </div>
 
-        {/* Desktop 3-Zone Top Bar */}
-        <div className="mx-auto hidden h-15 max-w-6xl items-center justify-between gap-8 px-6 md:flex lg:px-8">
-          <button
-            type="button"
-            onClick={() => handleNavigate('inicio')}
-            className="font-display text-2xl font-bold tracking-wider text-[#F4A340] transition-colors hover:text-[#FFD08A] whitespace-nowrap shrink-0"
-          >
-            Senda AVT
-          </button>
+        {/* Minimal Inicio top controls: Apps icon (left) + small Gear icon (right) */}
+        {activeView === 'inicio' ? (
+          <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-4 sm:px-6">
+            <button
+              type="button"
+              onClick={() => handleNavigate('aplicaciones')}
+              aria-label="Abrir aplicaciones"
+              title="Apps"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E88528]/25 bg-[#18120B]/70 text-[#C9A25E] backdrop-blur-md transition-colors hover:border-[#F4A340]/60 hover:text-[#F4A340]"
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+            </button>
 
-          <nav aria-label="Navegación" className="flex items-center gap-6">
-            {NAV_ITEMS.map((item) => {
-              const active = activeView === item.id;
-              return (
+            <button
+              type="button"
+              onClick={() => handleNavigate('ajustes')}
+              aria-label="Configuración"
+              title="Ajustes"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E88528]/25 bg-[#18120B]/70 text-[#C9A25E] backdrop-blur-md transition-colors hover:border-[#F4A340]/60 hover:text-[#F4A340]"
+            >
+              <Settings className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <div className="border-b border-[#DAAF72]/14 bg-[#140E09]/92 backdrop-blur-md">
+            <div className="mx-auto flex h-13 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => handleNavigate('inicio')}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#F4A340] transition-colors hover:text-[#FFD08A] whitespace-nowrap shrink-0"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Inicio
+              </button>
+
+              <nav aria-label="Navegación" className="flex items-center gap-1 sm:gap-2">
+                {[
+                  { id: 'aplicaciones' as NavView, label: 'Apps', Icon: LayoutGrid },
+                  { id: 'linea' as NavView, label: 'Línea', Icon: GitBranch },
+                  { id: 'enfoque' as NavView, label: 'Enfoque', Icon: Timer },
+                  { id: 'ajustes' as NavView, label: 'Ajustes', Icon: Settings },
+                ].map(({ id, label, Icon }) => {
+                  const active = activeView === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => handleNavigate(id)}
+                      aria-label={label}
+                      title={label}
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-sm px-2.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        active
+                          ? 'bg-[#2A1F14] text-[#F4A340] border border-[#E88528]/40'
+                          : 'text-[#C9A25E] hover:bg-[#1E150C] hover:text-[#F5DFBC]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      <span className="hidden sm:inline">{label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {activeView === 'aplicaciones' ? (
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => handleNavigate(item.id)}
-                  className={`relative py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    active ? 'text-[#F4A340]' : 'text-[#C9A25E] hover:text-[#F5DFBC]'
-                  }`}
+                  onClick={() => {
+                    setEditingApp(null);
+                    setIsModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-sm bg-[#E88528] px-3 py-1.5 text-xs font-semibold text-[#120D08] transition-colors hover:bg-[#F4A340] whitespace-nowrap shrink-0"
                 >
-                  {item.label}
-                  {active && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-[11px] h-[2px] bg-[#E88528]"
-                    />
-                  )}
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden sm:inline">Nueva app</span>
                 </button>
-              );
-            })}
-          </nav>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditingApp(null);
-              setIsModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-sm bg-[#E88528] px-4 py-1.5 text-sm font-semibold text-[#120D08] transition-colors hover:bg-[#F4A340] whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Nueva app
-          </button>
-        </div>
+              ) : (
+                <span className="w-9 sm:w-20" aria-hidden="true" />
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-5 sm:px-6 md:pb-12 lg:px-8 lg:pt-8">
+      <main
+        className={`relative z-10 mx-auto max-w-5xl px-4 sm:px-6 ${
+          activeView === 'inicio' ? 'pb-28 pt-1' : 'pb-12 pt-5 lg:pt-7'
+        }`}
+      >
         {activeView === 'inicio' && (
-          <div className="animate-panel-reveal flex flex-col gap-6 lg:gap-8">
-            {/* Android Home Screen Hero: Big Clock + Miss Minutes */}
-            <section className="flex flex-col items-center justify-between gap-4 sm:flex-row sm:items-end lg:px-2">
-              <div className="text-center sm:text-left">
-                <p className="font-mono text-xs tracking-wide text-[#C9A25E] sm:text-sm">
-                  {formattedDate}
-                  {isTimerRunning && (
-                    <button
-                      type="button"
-                      onClick={() => handleNavigate('enfoque')}
-                      className="ml-2.5 text-[#F4A340] underline decoration-[#E88528]/50 underline-offset-4"
-                    >
-                      {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:
-                      {String(secondsLeft % 60).padStart(2, '0')}
-                    </button>
-                  )}
-                </p>
-                <div className="mt-0.5 flex items-baseline justify-center gap-2 sm:justify-start">
-                  <h1 className="font-mono text-6xl font-medium leading-none tracking-tight text-[#F5DFBC] amber-phosphor sm:text-7xl lg:text-8xl">
-                    {clock.time}
-                  </h1>
-                  {clock.period && (
-                    <span className="font-display text-2xl font-medium text-[#C9A25E]">
-                      {clock.period}
-                    </span>
-                  )}
-                </div>
+          <div className="animate-panel-reveal mx-auto flex max-w-xl flex-col gap-5">
+            {/* 1. Hora digital */}
+            <section className="text-center">
+              <p className="font-mono text-xs tracking-wide text-[#C9A25E] sm:text-sm">
+                {formattedDate}
+                {isTimerRunning && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate('enfoque')}
+                    className="ml-2.5 text-[#F4A340] underline decoration-[#E88528]/50 underline-offset-4"
+                  >
+                    {String(Math.floor(secondsLeft / 60)).padStart(2, '0')}:
+                    {String(secondsLeft % 60).padStart(2, '0')}
+                  </button>
+                )}
+              </p>
+              <div className="mt-0.5 flex items-baseline justify-center gap-2">
+                <h1 className="font-mono text-6xl font-medium leading-none tracking-tight text-[#F5DFBC] amber-phosphor sm:text-7xl">
+                  {clock.time}
+                </h1>
+                {clock.period && (
+                  <span className="font-display text-2xl font-medium text-[#C9A25E]">
+                    {clock.period}
+                  </span>
+                )}
               </div>
-
-              {state.settings.showMissMinutes && (
-                <div className="relative flex flex-col items-center">
-                  {missBubble && (
-                    <div
-                      role="status"
-                      className="animate-panel-reveal absolute -top-9 z-20 whitespace-nowrap rounded-sm border border-[#E88528]/50 bg-[#1B140C] px-3 py-1.5 text-xs font-medium text-[#F5DFBC] shadow-lg"
-                    >
-                      {missBubble}
-                    </div>
-                  )}
-                  <MissMinutes
-                    currentTime={currentTime}
-                    mood={missMood}
-                    size="hero"
-                    onInteract={handleMissInteract}
-                  />
-                </div>
-              )}
             </section>
 
-            {/* Sleek Android Search Bar */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleNavigate('aplicaciones');
-              }}
-              className="relative mx-auto w-full max-w-2xl"
-            >
-              <Search
-                className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A25E]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar apps..."
-                aria-label="Buscar apps"
-                className="h-12 w-full rounded-full border border-[#DAAF72]/28 bg-[#18120B]/88 pl-11 pr-24 text-sm text-[#F5DFBC] placeholder:text-[#8E7350] backdrop-blur-md transition-colors focus:border-[#E88528] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => handleNavigate('aplicaciones')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-[#2A1F14] px-3.5 py-1.5 text-xs font-medium text-[#F4A340] transition-colors hover:bg-[#E88528] hover:text-[#120D08]"
-              >
-                Cajón
-              </button>
-            </form>
+            {/* 2. Miss Minutes */}
+            {state.settings.showMissMinutes && (
+              <section className="relative flex flex-col items-center py-1">
+                {missBubble && (
+                  <div
+                    role="status"
+                    className="animate-panel-reveal mb-2 max-w-xs rounded-sm border border-[#E88528]/50 bg-[#1B140C]/95 px-3 py-1.5 text-center text-xs font-medium text-[#F5DFBC] shadow-lg"
+                  >
+                    {missBubble}
+                  </div>
+                )}
+                <MissMinutes
+                  currentTime={currentTime}
+                  mood={missMood}
+                  size="hero"
+                  onInteract={handleMissInteract}
+                />
+              </section>
+            )}
 
-            {/* Home Screen Android App Grid (4x2 mobile, 8x1 desktop) */}
-            <section
-              aria-label="Apps de inicio"
-              className="grid grid-cols-4 gap-x-3 gap-y-6 pt-1 sm:gap-x-6 lg:grid-cols-8"
-            >
-              {homeGridApps.map((app) => (
+            {/* 3. 4 apps fijadas a elección */}
+            <section aria-label="Apps fijadas" className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#C9A25E]">
+                  Fijadas
+                </h2>
                 <button
-                  key={app.id}
                   type="button"
-                  onClick={() => handleLaunchApp(app)}
-                  className="group flex flex-col items-center gap-2 focus:outline-none"
+                  onClick={() => setIsPinnedPickerOpen(true)}
+                  className="font-mono text-[11px] text-[#F4A340] transition-colors hover:text-[#FFD08A]"
                 >
-                  <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#E88528]/32 text-[#F4A340] transition-all duration-150 group-hover:border-[#F4A340]/80 group-hover:text-[#FFD694] sm:h-16 sm:w-16">
-                    <AppIcon icon={app.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
-                    {app.shortcutKey && (
-                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-sm border border-[#E88528]/45 bg-[#120D08] font-mono text-[9px] text-[#F4A340]">
-                        {app.shortcutKey}
-                      </span>
-                    )}
-                  </span>
-                  <span className="max-w-full truncate text-xs font-medium text-[#F5DFBC]">
-                    {app.name}
-                  </span>
+                  Editar
                 </button>
-              ))}
+              </div>
+              <div className="grid grid-cols-4 gap-3 sm:gap-5">
+                {[0, 1, 2, 3].map((idx) => {
+                  const app = pinnedRowApps[idx];
+                  if (!app) {
+                    return (
+                      <button
+                        key={`pin-empty-${idx}`}
+                        type="button"
+                        onClick={() => setIsPinnedPickerOpen(true)}
+                        aria-label="Fijar app"
+                        className="group flex flex-col items-center gap-1.5 focus:outline-none"
+                      >
+                        <span className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-dashed border-[#E88528]/30 bg-[#18120B]/50 text-[#C9A25E] transition-colors group-hover:border-[#F4A340] group-hover:text-[#F4A340] sm:h-15 sm:w-15">
+                          <Plus className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="text-[11px] text-[#8E7350]">Fijar</span>
+                      </button>
+                    );
+                  }
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() => handleLaunchApp(app)}
+                      className="group flex flex-col items-center gap-1.5 focus:outline-none"
+                    >
+                      <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 group-hover:border-[#F4A340]/80 group-hover:text-[#FFD694] sm:h-15 sm:w-15">
+                        <AppIcon icon={app.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
+                      </span>
+                      <span className="max-w-full truncate text-xs font-medium text-[#F5DFBC]">
+                        {app.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </section>
 
-            {/* Compact Live Timeline Widget */}
+            {/* 4. 4 apps últimas usadas (sin coincidir con las fijadas) */}
+            <section aria-label="Últimas usadas" className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="font-mono text-[11px] font-medium uppercase tracking-widest text-[#C9A25E]">
+                  Recientes
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => handleNavigate('aplicaciones')}
+                  className="font-mono text-[11px] text-[#C9A25E] transition-colors hover:text-[#F4A340]"
+                >
+                  Ver todas
+                </button>
+              </div>
+              <div className="grid grid-cols-4 gap-3 sm:gap-5">
+                {recentRowApps.map((app) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => handleLaunchApp(app)}
+                    className="group flex flex-col items-center gap-1.5 focus:outline-none"
+                  >
+                    <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#DAAF72]/22 text-[#E5B874] transition-all duration-150 group-hover:border-[#F4A340]/75 group-hover:text-[#FFD694] sm:h-15 sm:w-15">
+                      <AppIcon icon={app.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
+                    </span>
+                    <span className="max-w-full truncate text-xs font-medium text-[#E8CFA6]">
+                      {app.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* 5. Divergencias Temporales */}
             <section
-              aria-label="Widget Divergencias Temporales"
+              aria-label="Divergencias Temporales"
               className="overflow-hidden rounded-md border border-[#E88528]/25 bg-[#18120B]/86 backdrop-blur-md"
             >
               <div className="flex items-center justify-between border-b border-[#DAAF72]/12 px-4 py-2.5 sm:px-5">
@@ -649,7 +790,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleNavigate('linea')}
-                  aria-label="Abrir línea temporal"
+                  aria-label="Abrir divergencias temporales"
                   className="inline-flex items-center gap-1 font-mono text-xs text-[#C9A25E] hover:text-[#F5DFBC]"
                 >
                   {pendingBranches.length}
@@ -717,24 +858,6 @@ export default function App() {
                   ))}
                 </div>
               )}
-            </section>
-
-            {/* Signature Android Bottom Dock */}
-            <section aria-label="Dock" className="mx-auto w-full max-w-md pt-1">
-              <div className="flex items-center justify-around rounded-[24px] border border-[#E88528]/30 bg-[#1B130B]/92 px-4 py-3 shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-md">
-                {dockApps.map((app) => (
-                  <button
-                    key={app.id}
-                    type="button"
-                    onClick={() => handleLaunchApp(app)}
-                    aria-label={app.name}
-                    title={app.name}
-                    className="avt-icon-tile flex h-13 w-13 items-center justify-center rounded-[16px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 hover:border-[#F4A340]/85 hover:text-[#FFD694] sm:h-14 sm:w-14"
-                  >
-                    <AppIcon icon={app.icon} className="h-6 w-6" />
-                  </button>
-                ))}
-              </div>
             </section>
           </div>
         )}
@@ -816,34 +939,170 @@ export default function App() {
         )}
       </main>
 
-      {/* Compact Mobile Android Gesture/Tab Bar */}
-      <nav
-        aria-label="Navegación móvil"
-        className="fixed bottom-0 left-0 right-0 z-40 grid h-14 grid-cols-5 border-t border-[#DAAF72]/20 bg-[#140E09]/96 backdrop-blur-md md:hidden"
-      >
-        {[
-          { id: 'inicio' as NavView, label: 'Inicio', Icon: Home },
-          { id: 'aplicaciones' as NavView, label: 'Apps', Icon: LayoutGrid },
-          { id: 'linea' as NavView, label: 'Línea', Icon: GitBranch },
-          { id: 'enfoque' as NavView, label: 'Enfoque', Icon: Timer },
-          { id: 'ajustes' as NavView, label: 'Ajustes', Icon: Settings },
-        ].map(({ id, label, Icon }) => {
-          const active = activeView === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => handleNavigate(id)}
-              className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
-                active ? 'text-[#F4A340]' : 'text-[#A6875D]'
-              }`}
-            >
-              <Icon className="h-4.5 w-4.5" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* 6. Fixed Customizable Dock (no bottom nav bar) */}
+      {activeView === 'inicio' && (
+        <section
+          aria-label="Dock fijo personalizable"
+          className="fixed bottom-3 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2"
+        >
+          <div className="flex items-center justify-around rounded-[24px] border border-[#E88528]/32 bg-[#1B130B]/94 px-3 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.6)] backdrop-blur-md">
+            {[0, 1, 2, 3].map((slotIndex) => {
+              const app = dockApps[slotIndex];
+              if (!app) {
+                return (
+                  <button
+                    key={`dock-empty-${slotIndex}`}
+                    type="button"
+                    onClick={() => setDockPickerSlot(slotIndex)}
+                    aria-label={`Asignar app al dock ${slotIndex + 1}`}
+                    className="flex h-13 w-13 items-center justify-center rounded-[16px] border border-dashed border-[#E88528]/35 text-[#C9A25E] transition-colors hover:border-[#F4A340] hover:text-[#F4A340] sm:h-14 sm:w-14"
+                  >
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                );
+              }
+              return (
+                <button
+                  key={app.id}
+                  type="button"
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setDockPickerSlot(slotIndex);
+                  }}
+                  onPointerDown={() => {
+                    longPressTriggeredRef.current = false;
+                    if (longPressTimerRef.current) {
+                      window.clearTimeout(longPressTimerRef.current);
+                    }
+                    longPressTimerRef.current = window.setTimeout(() => {
+                      longPressTriggeredRef.current = true;
+                      setDockPickerSlot(slotIndex);
+                    }, 500);
+                  }}
+                  onPointerUp={() => {
+                    if (longPressTimerRef.current) {
+                      window.clearTimeout(longPressTimerRef.current);
+                    }
+                  }}
+                  onPointerLeave={() => {
+                    if (longPressTimerRef.current) {
+                      window.clearTimeout(longPressTimerRef.current);
+                    }
+                  }}
+                  onClick={() => {
+                    if (longPressTriggeredRef.current) {
+                      longPressTriggeredRef.current = false;
+                      return;
+                    }
+                    handleLaunchApp(app);
+                  }}
+                  aria-label={app.name}
+                  title={`${app.name} (mantén o clic derecho para cambiar)`}
+                  className="avt-icon-tile flex h-13 w-13 items-center justify-center rounded-[16px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 hover:border-[#F4A340]/85 hover:text-[#FFD694] sm:h-14 sm:w-14"
+                >
+                  <AppIcon icon={app.icon} className="h-6 w-6" />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Pinned 4 Apps Picker Modal */}
+      {isPinnedPickerOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Editar 4 apps fijadas"
+        >
+          <div className="w-full max-w-md rounded-md border border-[#E88528]/35 bg-[#18120B] p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-[#DAAF72]/15 pb-2.5">
+              <div>
+                <h3 className="font-display text-lg font-semibold text-[#F4A340]">
+                  Apps fijadas ({pinnedRowApps.length}/4)
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPinnedPickerOpen(false)}
+                aria-label="Cerrar"
+                className="flex h-8 w-8 items-center justify-center rounded-sm text-[#C9A25E] hover:bg-[#2A1F14] hover:text-[#F5DFBC]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
+              {state.apps.map((app) => {
+                const isPinned = pinnedIdSet.has(app.id);
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => handleTogglePinnedSlot(app.id)}
+                    className={`flex items-center gap-2.5 rounded-sm border px-2.5 py-2 text-left text-xs transition-colors ${
+                      isPinned
+                        ? 'border-[#F4A340] bg-[#2D1F11] text-[#FFD08A]'
+                        : 'border-[#DAAF72]/18 bg-[#120D08]/60 text-[#F5DFBC] hover:border-[#E88528]/50'
+                    }`}
+                  >
+                    <AppIcon icon={app.icon} className="h-4 w-4 shrink-0 text-[#F4A340]" />
+                    <span className="truncate font-medium">{app.name}</span>
+                    {isPinned && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-[#F4A340]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dock Slot Picker Modal */}
+      {dockPickerSlot !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cambiar app del dock"
+        >
+          <div className="w-full max-w-md rounded-md border border-[#E88528]/35 bg-[#18120B] p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between border-b border-[#DAAF72]/15 pb-2.5">
+              <h3 className="font-display text-lg font-semibold text-[#F4A340]">
+                Dock · Espacio {dockPickerSlot + 1}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDockPickerSlot(null)}
+                aria-label="Cerrar"
+                className="flex h-8 w-8 items-center justify-center rounded-sm text-[#C9A25E] hover:bg-[#2A1F14] hover:text-[#F5DFBC]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1">
+              {state.apps.map((app) => {
+                const isCurrent = dockApps[dockPickerSlot]?.id === app.id;
+                return (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => handleSwapDockSlot(dockPickerSlot, app.id)}
+                    className={`flex items-center gap-2.5 rounded-sm border px-2.5 py-2 text-left text-xs transition-colors ${
+                      isCurrent
+                        ? 'border-[#F4A340] bg-[#2D1F11] text-[#FFD08A]'
+                        : 'border-[#DAAF72]/18 bg-[#120D08]/60 text-[#F5DFBC] hover:border-[#E88528]/50'
+                    }`}
+                  >
+                    <AppIcon icon={app.icon} className="h-4 w-4 shrink-0 text-[#F4A340]" />
+                    <span className="truncate font-medium">{app.name}</span>
+                    {isCurrent && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-[#F4A340]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add / Edit App Modal */}
       <AppModal
@@ -861,7 +1120,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="animate-panel-reveal fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#E88528]/50 bg-[#1E150C] px-4 py-1.5 text-xs font-medium text-[#F5DFBC] shadow-xl md:bottom-6"
+          className="animate-panel-reveal fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-[#E88528]/50 bg-[#1E150C] px-4 py-1.5 text-xs font-medium text-[#F5DFBC] shadow-xl"
         >
           {toast}
         </div>
