@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
 
             val recentApps = remember(appsState, recentPackagesState) {
                 val byPkg = appsState.associateBy { it.packageName }
-                recentPackagesState.mapNotNull { byPkg[it] }.take(3)
+                recentPackagesState.mapNotNull { byPkg[it] }.take(12)
             }
 
             val dockApps = remember(appsState, settingsState.dockPackages, settingsState.dockCount) {

@@ -227,7 +227,7 @@ class LauncherPrefs(context: Context) {
 
     fun recordLaunch(packageName: String): List<String> {
         val current = loadRecentPackages().filter { it != packageName }
-        val updated = (listOf(packageName) + current).take(3)
+        val updated = (listOf(packageName) + current).take(12)
         try {
             prefs.edit().putString("recent_packages", updated.joinToString("|")).apply()
         } catch (_: Throwable) {

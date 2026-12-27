@@ -183,7 +183,7 @@ fun AvtHomeTab(
                         speaking = missBubble != null,
                         onClick = onMissClick
                     )
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = missBubble != null,
                         enter = fadeIn(),
                         exit = fadeOut(),
