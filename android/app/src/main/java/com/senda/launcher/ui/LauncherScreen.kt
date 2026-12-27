@@ -2450,22 +2450,22 @@ private fun SacredTimelineDivider(
     bright: Color,
     modifier: Modifier = Modifier
 ) {
+    val wave = remember { Path() }
+    val branch = remember { Path() }
     Canvas(modifier = modifier.height(18.dp)) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
         val midY = h / 2f
-        val wave = Path().apply {
-            moveTo(0f, midY)
-            cubicTo(w * 0.22f, midY - 6f, w * 0.38f, midY + 6f, w * 0.55f, midY)
-            cubicTo(w * 0.72f, midY - 6f, w * 0.86f, midY + 5f, w, midY)
-        }
+        wave.reset()
+        wave.moveTo(0f, midY)
+        wave.cubicTo(w * 0.22f, midY - 6f, w * 0.38f, midY + 6f, w * 0.55f, midY)
+        wave.cubicTo(w * 0.72f, midY - 6f, w * 0.86f, midY + 5f, w, midY)
         drawPath(path = wave, color = accent.copy(alpha = 0.42f), style = Stroke(width = 2f))
         drawLine(color = bright.copy(alpha = 0.92f), start = Offset(0f, midY), end = Offset(w, midY), strokeWidth = 3f)
-        val branch = Path().apply {
-            moveTo(w * 0.32f, midY)
-            cubicTo(w * 0.36f, midY, w * 0.39f, 2f, w * 0.44f, 2f)
-        }
+        branch.reset()
+        branch.moveTo(w * 0.32f, midY)
+        branch.cubicTo(w * 0.36f, midY, w * 0.39f, 2f, w * 0.44f, 2f)
         drawPath(path = branch, color = accent.copy(alpha = 0.75f), style = Stroke(width = 2f, cap = StrokeCap.Round))
         drawCircle(color = bright, radius = 3.5f, center = Offset(w * 0.44f, 2f))
     }
@@ -2486,6 +2486,7 @@ private fun MissMinutesBadge(
     val minute = cal.get(java.util.Calendar.MINUTE)
     val hourAngleRad = Math.toRadians(((hour * 30.0) + (minute * 0.5)) - 90.0)
     val minuteAngleRad = Math.toRadians((minute * 6.0) - 90.0)
+    val smile = remember { Path() }
 
     Box(
         modifier = Modifier
@@ -2541,10 +2542,16 @@ private fun MissMinutesBadge(
             drawCircle(color = ink, radius = r * 0.085f, center = Offset(cx + eyeOffset, eyeY + r * 0.02f))
 
             // Smile
-            val smile = Path().apply {
-                moveTo(cx - r * 0.36f, cy + r * 0.28f)
-                quadraticBezierTo(cx, cy + r * 0.62f, cx + r * 0.36f, cy + r * 0.28f)
-            }
+            smile.reset()
+            smile.moveTo(cx - r * 0.36f, cy + r * 0.28f)
+            smile.cubicTo(
+                cx - r * 0.12f,
+                cy + r * 0.56f,
+                cx + r * 0.12f,
+                cy + r * 0.56f,
+                cx + r * 0.36f,
+                cy + r * 0.28f
+            )
             drawPath(path = smile, color = ink, style = Stroke(width = w * 0.045f, cap = StrokeCap.Round))
             drawCircle(color = ink, radius = r * 0.065f, center = Offset(cx, cy))
         }

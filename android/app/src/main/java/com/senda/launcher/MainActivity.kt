@@ -16,6 +16,16 @@ import android.os.Bundle
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.WindowManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.graphics.Color as AndroidColor
+import android.graphics.Typeface
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.io.PrintWriter
+import java.io.StringWriter
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -116,6 +126,31 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val crashPrefs = getSharedPreferences("senda_avt_crash", Context.MODE_PRIVATE)
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val sw = StringWriter()
+                throwable.printStackTrace(PrintWriter(sw))
+                val trace = "${throwable.javaClass.name}: ${throwable.message}\n\n${sw.toString().take(3500)}"
+                crashPrefs.edit().putString("last_crash", trace).commit()
+            } catch (_: Throwable) {
+            }
+            if (previousHandler != null) {
+                previousHandler.uncaughtException(thread, throwable)
+            }
+        }
+
+        val lastCrash = crashPrefs.getString("last_crash", null)
+        if (!lastCrash.isNullOrBlank()) {
+            showCrashDiagnostic(lastCrash) {
+                crashPrefs.edit().remove("last_crash").commit()
+                recreate()
+            }
+            return
+        }
+
         if (savedInstanceState != null) {
             deskModeActive = savedInstanceState.getBoolean(STATE_DESK_MODE, false)
             deskDimmed = savedInstanceState.getBoolean(STATE_DESK_DIMMED, false)
@@ -761,6 +796,69 @@ class MainActivity : ComponentActivity() {
             repository.launchApp(item.packageName)
         } catch (_: Throwable) {
         }
+    }
+
+    private fun showCrashDiagnostic(trace: String, onRetry: () -> Unit) {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(AndroidColor.parseColor("#120D08"))
+            setPadding(48, 110, 48, 64)
+        }
+        val title = TextView(this).apply {
+            text = "Diagnóstico Senda AVT"
+            textSize = 22f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(AndroidColor.parseColor("#F4A340"))
+        }
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            ).apply {
+                topMargin = 28
+                bottomMargin = 28
+            }
+        }
+        val body = TextView(this).apply {
+            text = trace
+            textSize = 11f
+            typeface = Typeface.MONOSPACE
+            setTextColor(AndroidColor.parseColor("#F5DFBC"))
+            setTextIsSelectable(true)
+        }
+        scroll.addView(body)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val copyBtn = Button(this).apply {
+            text = "Copiar error"
+            setBackgroundColor(AndroidColor.parseColor("#2A1F14"))
+            setTextColor(AndroidColor.parseColor("#F5DFBC"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 16
+            }
+            setOnClickListener {
+                val cm = getSystemService(ClipboardManager::class.java)
+                cm?.setPrimaryClip(ClipData.newPlainText("Senda AVT Crash", trace))
+                text = "Copiado"
+            }
+        }
+        val retryBtn = Button(this).apply {
+            text = "Reintentar"
+            setBackgroundColor(AndroidColor.parseColor("#E88528"))
+            setTextColor(AndroidColor.parseColor("#120D08"))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { onRetry() }
+        }
+        btnRow.addView(copyBtn)
+        btnRow.addView(retryBtn)
+
+        root.addView(title)
+        root.addView(scroll)
+        root.addView(btnRow)
+        setContentView(root)
     }
 
     override fun onDestroy() {
