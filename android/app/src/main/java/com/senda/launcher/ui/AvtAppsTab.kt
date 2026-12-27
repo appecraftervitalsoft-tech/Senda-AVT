@@ -46,10 +46,15 @@ import androidx.compose.ui.unit.sp
 import com.senda.launcher.model.CustomAppCard
 import com.senda.launcher.model.InstalledApp
 
-private enum class AvtAppsViewMode(val label: String) {
-    GRID("Cuadrícula"),
-    LIST("Lista"),
-    CARDS("Tarjetas")
+private enum class AvtAppsViewMode(val id: String, val label: String) {
+    GRID("grid", "Cuadrícula"),
+    LIST("list", "Lista"),
+    CARDS("cards", "Tarjetas");
+
+    companion object {
+        fun fromId(id: String): AvtAppsViewMode =
+            entries.firstOrNull { it.id == id } ?: GRID
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -58,6 +63,8 @@ fun AvtAppsTab(
     apps: List<InstalledApp>,
     customCards: List<CustomAppCard>,
     onUpdateCustomCards: (List<CustomAppCard>) -> Unit,
+    selectedViewModeId: String,
+    onViewModeChange: (String) -> Unit,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     monochromeIcons: Boolean,
@@ -67,7 +74,7 @@ fun AvtAppsTab(
     loadIcon: (String) -> ImageBitmap?
 ) {
     var selectedFilter by remember { mutableStateOf("Todas") }
-    var viewMode by remember { mutableStateOf(AvtAppsViewMode.GRID) }
+    val viewMode = remember(selectedViewModeId) { AvtAppsViewMode.fromId(selectedViewModeId) }
     val haptics = LocalHapticFeedback.current
 
     val filters = remember(apps) {
@@ -114,7 +121,7 @@ fun AvtAppsTab(
                         .weight(1f)
                         .clip(RoundedCornerShape(6.dp))
                         .background(if (active) AvtColors.Amber else Color.Transparent)
-                        .clickable { viewMode = mode }
+                        .clickable { onViewModeChange(mode.id) }
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {

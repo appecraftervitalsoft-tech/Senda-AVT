@@ -42,6 +42,7 @@ fun MissMinutesHero(
     currentTimeMillis: Long,
     size: Dp = 196.dp,
     speaking: Boolean = false,
+    weatherVibe: AvtWeatherVibe = AvtWeatherVibe.NEUTRAL,
     onClick: () -> Unit
 ) {
     val infinite = rememberInfiniteTransition(label = "miss_minutes")
@@ -62,6 +63,24 @@ fun MissMinutesHero(
             repeatMode = RepeatMode.Reverse
         ),
         label = "waveDeg"
+    )
+    val weatherPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "weatherPhase"
+    )
+    val shiverX by infinite.animateFloat(
+        initialValue = -1.6f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 140),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "shiverX"
     )
 
     var isBlinking by remember { mutableStateOf(false) }
@@ -101,10 +120,15 @@ fun MissMinutesHero(
     val tonguePath = remember { Path() }
     val eyeHighlight = remember { Path() }
 
+    val boltPath = remember { Path() }
+
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer { translationY = floatY }
+            .graphicsLayer {
+                translationY = floatY
+                translationX = if (weatherVibe == AvtWeatherVibe.SNOW) shiverX else 0f
+            }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -115,16 +139,63 @@ fun MissMinutesHero(
             val cream = Color(0xFFFFF3DC)
             val shoeCream = Color(0xFFF7DFB3)
 
-            // Warm phosphor halo behind clock body
+            // Weather-reactive halo glow behind clock body
+            val haloColor = when (weatherVibe) {
+                AvtWeatherVibe.SUNNY -> Color(0x70FFA938)
+                AvtWeatherVibe.RAIN, AvtWeatherVibe.STORM -> Color(0x475E88A8)
+                AvtWeatherVibe.SNOW -> Color(0x52CBE6F7)
+                AvtWeatherVibe.CLOUDY, AvtWeatherVibe.FOG -> Color(0x3D9E8E76)
+                AvtWeatherVibe.NEUTRAL -> Color(0x55E88528)
+            }
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x55E88528), Color(0x1AE88528), Color.Transparent),
+                    colors = listOf(haloColor, haloColor.copy(alpha = 0.16f), Color.Transparent),
                     center = Offset(120f * s, 118f * s),
-                    radius = 112f * s
+                    radius = 114f * s
                 ),
-                radius = 112f * s,
+                radius = 114f * s,
                 center = Offset(120f * s, 118f * s)
             )
+
+            // Background ambient weather effects
+            when (weatherVibe) {
+                AvtWeatherVibe.SUNNY -> {
+                    val spin = weatherPhase * 360f
+                    for (i in 0 until 12) {
+                        rotate(degrees = spin * 0.25f + i * 30f, pivot = Offset(120f * s, 118f * s)) {
+                            drawLine(
+                                color = Color(0x42FFD07A),
+                                start = Offset(120f * s, 26f * s),
+                                end = Offset(120f * s, 40f * s),
+                                strokeWidth = 3.2f * s,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+                AvtWeatherVibe.CLOUDY -> {
+                    val drift = (weatherPhase - 0.5f) * 18f * s
+                    listOf(Triple(52f, 44f, 22f), Triple(72f, 40f, 18f), Triple(172f, 52f, 20f), Triple(190f, 48f, 16f)).forEach { (cx, cy, r) ->
+                        drawOval(
+                            color = Color(0x42D8C9B0),
+                            topLeft = Offset((cx - r) * s + drift, (cy - r * 0.55f) * s),
+                            size = Size(r * 2f * s, r * 1.1f * s)
+                        )
+                    }
+                }
+                AvtWeatherVibe.FOG -> {
+                    val shift = (weatherPhase - 0.5f) * 26f * s
+                    listOf(58f, 174f, 198f).forEachIndexed { idx, y ->
+                        val dir = if (idx % 2 == 0) shift else -shift
+                        drawOval(
+                            color = Color(0x36D8CCB8),
+                            topLeft = Offset(20f * s + dir, y * s),
+                            size = Size(200f * s, 18f * s)
+                        )
+                    }
+                }
+                else -> {}
+            }
 
             // Left cartoon leg & shoe
             leftLeg.reset()
@@ -328,6 +399,53 @@ fun MissMinutesHero(
                 mouthPath.moveTo(94f * s, 139f * s)
                 mouthPath.cubicTo(108f * s, 157f * s, 132f * s, 157f * s, 146f * s, 139f * s)
                 drawPath(mouthPath, ink, style = Stroke(4.1f * s, cap = StrokeCap.Round))
+            }
+
+            // Foreground ambient weather particles (rain / storm / snow)
+            when (weatherVibe) {
+                AvtWeatherVibe.RAIN, AvtWeatherVibe.STORM -> {
+                    val drops = listOf(
+                        24f to 0.1f, 54f to 0.45f, 84f to 0.8f, 118f to 0.25f,
+                        152f to 0.65f, 186f to 0.3f, 212f to 0.72f, 40f to 0.9f, 200f to 0.05f
+                    )
+                    drops.forEach { (baseX, offset) ->
+                        val t = (weatherPhase + offset) % 1f
+                        val y = (12f + t * 212f) * s
+                        val x = (baseX - t * 18f) * s
+                        drawLine(
+                            color = if (weatherVibe == AvtWeatherVibe.STORM) Color(0xB89CC7EA) else Color(0x99A9D1EF),
+                            start = Offset(x, y),
+                            end = Offset(x - 5f * s, y + 13f * s),
+                            strokeWidth = 2.1f * s,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    if (weatherVibe == AvtWeatherVibe.STORM && weatherPhase in 0.78f..0.85f) {
+                        boltPath.reset()
+                        boltPath.moveTo(188f * s, 20f * s)
+                        boltPath.lineTo(176f * s, 44f * s)
+                        boltPath.lineTo(186f * s, 44f * s)
+                        boltPath.lineTo(170f * s, 72f * s)
+                        drawPath(boltPath, Color(0xEEFFE88C), style = Stroke(3.2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    }
+                }
+                AvtWeatherVibe.SNOW -> {
+                    val flakes = listOf(
+                        28f to 0.12f, 58f to 0.52f, 92f to 0.82f, 128f to 0.34f,
+                        166f to 0.70f, 198f to 0.22f, 216f to 0.60f, 44f to 0.88f
+                    )
+                    flakes.forEachIndexed { idx, (baseX, offset) ->
+                        val t = (weatherPhase + offset) % 1f
+                        val y = (10f + t * 216f) * s
+                        val sway = (if (idx % 2 == 0) 6f else -6f) * kotlin.math.sin(t * 6.28f) * s
+                        drawCircle(
+                            color = Color(0xDCEEF7FF),
+                            radius = (if (idx % 3 == 0) 3.4f else 2.5f) * s,
+                            center = Offset(baseX * s + sway, y)
+                        )
+                    }
+                }
+                else -> {}
             }
         }
     }

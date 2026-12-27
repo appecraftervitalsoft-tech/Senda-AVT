@@ -104,6 +104,7 @@ fun LauncherScreen(
 
     // Miss Minutes speech bubble state
     var quoteIndex by remember { mutableIntStateOf(0) }
+    var missTapCount by remember { mutableIntStateOf(0) }
     var missBubble by remember { mutableStateOf<String?>(null) }
 
     // Focus timer state
@@ -114,6 +115,7 @@ fun LauncherScreen(
     // Return to Inicio on hardware/gesture Back when inside secondary screen
     BackHandler(enabled = activeTab != AvtTab.INICIO) {
         activeTab = AvtTab.INICIO
+        missTapCount = 0
         onDrawerOpenChange(false)
     }
 
@@ -161,7 +163,7 @@ fun LauncherScreen(
 
     LaunchedEffect(missBubble) {
         if (missBubble != null) {
-            delay(3600L)
+            delay(5000L)
             missBubble = null
         }
     }
@@ -170,6 +172,7 @@ fun LauncherScreen(
         if (homeResetSignal > 0) {
             activeTab = AvtTab.INICIO
             searchQuery = ""
+            missTapCount = 0
             onDrawerOpenChange(false)
         }
     }
@@ -229,6 +232,10 @@ fun LauncherScreen(
     val handlePinToggle: (InstalledApp) -> Unit = { app ->
         onTogglePinned(app.packageName)
         toastMessage = if (app.isPinned) "${app.label} quitada" else "${app.label} fijada"
+    }
+
+    val weatherVibe = remember(weather?.condition, settings.showWeather) {
+        if (settings.showWeather) classifyWeatherVibe(weather?.condition) else AvtWeatherVibe.NEUTRAL
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -291,10 +298,12 @@ fun LauncherScreen(
                         activeTab = activeTab,
                         onBackHome = {
                             activeTab = AvtTab.INICIO
+                            missTapCount = 0
                             onDrawerOpenChange(false)
                         },
                         onSelectTab = { tab ->
                             activeTab = tab
+                            if (tab == AvtTab.INICIO) missTapCount = 0
                             onDrawerOpenChange(tab == AvtTab.APPS)
                         }
                     )
@@ -313,10 +322,16 @@ fun LauncherScreen(
                             currentTimeMillis = currentTimeMillis,
                             showMissMinutes = avtState.showMissMinutes,
                             monochromeIcons = avtState.monochromeIcons,
+                            weatherVibe = weatherVibe,
                             missBubble = missBubble,
                             onMissClick = {
-                                missBubble = MISS_MINUTES_QUOTES[quoteIndex % MISS_MINUTES_QUOTES.size]
-                                quoteIndex += 1
+                                if (missTapCount == 0 && settings.showWeather) {
+                                    missBubble = formatMissMinutesWeather(weather, settings.weatherFahrenheit)
+                                } else {
+                                    missBubble = MISS_MINUTES_QUOTES[quoteIndex % MISS_MINUTES_QUOTES.size]
+                                    quoteIndex += 1
+                                }
+                                missTapCount += 1
                             },
                             onOpenAppsTab = {
                                 activeTab = AvtTab.APPS
@@ -353,6 +368,10 @@ fun LauncherScreen(
                             customCards = settings.customCards,
                             onUpdateCustomCards = { nextCards ->
                                 onUpdateSettings(settings.copy(customCards = nextCards))
+                            },
+                            selectedViewModeId = avtState.appsViewMode,
+                            onViewModeChange = { modeId ->
+                                updateAvt(avtState.copy(appsViewMode = modeId))
                             },
                             searchQuery = searchQuery,
                             onSearchQueryChange = { searchQuery = it },

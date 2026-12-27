@@ -135,6 +135,120 @@ body {
   animation: panel-reveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes mm-ray-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mm-cloud-drift {
+  0%, 100% {
+    transform: translateX(-8px);
+  }
+  50% {
+    transform: translateX(8px);
+  }
+}
+
+@keyframes mm-fog-drift {
+  0%, 100% {
+    transform: translateX(-12px);
+  }
+  50% {
+    transform: translateX(12px);
+  }
+}
+
+@keyframes mm-rain-fall {
+  0% {
+    transform: translate(0px, -18px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translate(-18px, 196px);
+    opacity: 0;
+  }
+}
+
+@keyframes mm-snow-fall {
+  0% {
+    transform: translate(0px, -12px);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  50% {
+    transform: translate(6px, 95px);
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate(-5px, 200px);
+    opacity: 0;
+  }
+}
+
+@keyframes mm-lightning-flash {
+  0%, 74%, 86%, 100% {
+    opacity: 0;
+  }
+  77%, 81% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes mm-shiver {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  25% {
+    transform: translateX(-1.5px);
+  }
+  75% {
+    transform: translateX(1.5px);
+  }
+}
+
+.animate-mm-rays {
+  transform-origin: 120px 118px;
+  animation: mm-ray-spin 18s linear infinite;
+}
+
+.animate-mm-cloud {
+  animation: mm-cloud-drift 6.5s ease-in-out infinite;
+}
+
+.animate-mm-fog {
+  animation: mm-fog-drift 8s ease-in-out infinite;
+}
+
+.animate-mm-rain {
+  animation: mm-rain-fall 1.35s linear infinite;
+}
+
+.animate-mm-snow {
+  animation: mm-snow-fall 3.8s linear infinite;
+}
+
+.animate-mm-lightning {
+  animation: mm-lightning-flash 3.2s linear infinite;
+}
+
+.animate-mm-shiver {
+  animation: mm-shiver 0.28s ease-in-out infinite;
+}
+
 /* Refined AVT Android squircle icon bezel */
 .avt-icon-tile {
   background: linear-gradient(155deg, #2B1F13 0%, #16100A 100%);
@@ -152,7 +266,14 @@ body {
   .animate-miss-float,
   .animate-miss-wave,
   .animate-timeline-flow,
-  .animate-panel-reveal {
+  .animate-panel-reveal,
+  .animate-mm-rays,
+  .animate-mm-cloud,
+  .animate-mm-fog,
+  .animate-mm-rain,
+  .animate-mm-snow,
+  .animate-mm-lightning,
+  .animate-mm-shiver {
     animation: none;
   }
 }

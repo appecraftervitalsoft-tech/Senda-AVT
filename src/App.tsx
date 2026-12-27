@@ -17,12 +17,11 @@ import { AppIcon } from './components/AppIcon';
 import { AppModal } from './components/AppModal';
 import { FOCUS_PRESETS, FocusConsole, type FocusPreset } from './components/FocusConsole';
 import { LauncherGrid } from './components/LauncherGrid';
-import { MissMinutes } from './components/MissMinutes';
+import { MissMinutes, type WeatherVibe } from './components/MissMinutes';
 import { SacredTimelineCanvas } from './components/SacredTimelineCanvas';
 import { SettingsPanel } from './components/SettingsPanel';
 import {
   getInitialState,
-  getTimeGreeting,
   MISS_MINUTES_QUOTES,
   sortBranchesByTime,
   WALLPAPER_OPTIONS,
@@ -96,6 +95,41 @@ function formatSpanishDate(date: Date): string {
   return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
+interface LiveWeather {
+  tempC: number;
+  feelsLikeC: number;
+  condition: string;
+  vibe: WeatherVibe;
+}
+
+function mapWmoWeather(code: number): { condition: string; vibe: WeatherVibe } {
+  if (code === 0) return { condition: 'Despejado', vibe: 'sunny' };
+  if (code === 1 || code === 2) return { condition: 'Algo nublado', vibe: 'cloudy' };
+  if (code === 3) return { condition: 'Nublado', vibe: 'cloudy' };
+  if (code === 45 || code === 48) return { condition: 'Niebla', vibe: 'fog' };
+  if ([51, 53, 55, 56, 57].includes(code)) return { condition: 'Llovizna', vibe: 'rain' };
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { condition: 'Lluvia', vibe: 'rain' };
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return { condition: 'Nieve', vibe: 'snow' };
+  if ([95, 96, 99].includes(code)) return { condition: 'Tormenta', vibe: 'storm' };
+  return { condition: 'Templado', vibe: 'neutral' };
+}
+
+function formatMissWeather(weather: LiveWeather | null): string {
+  if (!weather) {
+    return 'Sin clima aún. Activa ubicación para verlo.';
+  }
+  const commentByVibe: Record<WeatherVibe, string> = {
+    storm: '¡A cubierto! Ni se te ocurra salir.',
+    rain: 'Saca paraguas, no seas valiente.',
+    snow: 'Helado afuera. Quédate enfocando.',
+    fog: 'No se ve nada. Igual que tus metas.',
+    cloudy: 'Cielo gris, perfecto para trabajar.',
+    sunny: 'Buen sol afuera, suelta un rato el cel.',
+    neutral: 'Clima estable. Sin excusas.',
+  };
+  return `${weather.condition} · ${weather.tempC}°C (sensación ${weather.feelsLikeC}°C). ${commentByVibe[weather.vibe]}`;
+}
+
 export default function App() {
   const [state, setState] = useState<AppState>(loadSavedState);
   const [activeView, setActiveView] = useState<NavView>('inicio');
@@ -110,11 +144,14 @@ export default function App() {
   const longPressTimerRef = useRef<number | null>(null);
   const longPressTriggeredRef = useRef(false);
 
-  // Miss Minutes state (speech bubble appears briefly on interaction)
+  // Miss Minutes state (first tap shows live weather + feels-like, next taps cycle sarcastic quotes)
   const [quoteIndex, setQuoteIndex] = useState(0);
+  const [missTapCount, setMissTapCount] = useState(0);
   const [missBubble, setMissBubble] = useState<string | null>(null);
   const [missMood, setMissMood] = useState<MissMood>('idle');
+  const [liveWeather, setLiveWeather] = useState<LiveWeather | null>(null);
   const moodTimeoutRef = useRef<number | null>(null);
+  const swipeStartYRef = useRef<number | null>(null);
 
   // Focus Timer state
   const [selectedPreset, setSelectedPreset] = useState<FocusPreset>(FOCUS_PRESETS[0]);
@@ -158,6 +195,52 @@ export default function App() {
     const id = window.setInterval(() => setCurrentTime(new Date()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Fetch real weather via Open-Meteo using browser geolocation (no API key, no mock data)
+  const fetchLiveWeather = useCallback(() => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,apparent_temperature,weather_code&timezone=auto`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const data = (await res.json()) as {
+            current?: {
+              temperature_2m?: number;
+              apparent_temperature?: number;
+              weather_code?: number;
+            };
+          };
+          const current = data.current;
+          if (!current || typeof current.temperature_2m !== 'number') return;
+          const mapped = mapWmoWeather(current.weather_code ?? -1);
+          const tempC = Math.round(current.temperature_2m);
+          const feelsLikeC =
+            typeof current.apparent_temperature === 'number'
+              ? Math.round(current.apparent_temperature)
+              : tempC;
+          setLiveWeather({
+            tempC,
+            feelsLikeC,
+            condition: mapped.condition,
+            vibe: mapped.vibe,
+          });
+        } catch {
+          // Ignore network errors silently
+        }
+      },
+      () => {
+        // Permission denied or unavailable; leave null
+      },
+      { maximumAge: 600_000, timeout: 8000 }
+    );
+  }, []);
+
+  useEffect(() => {
+    fetchLiveWeather();
+  }, [fetchLiveWeather]);
 
   // Focus Timer countdown
   useEffect(() => {
@@ -248,15 +331,21 @@ export default function App() {
   const handleNavigate = (view: NavView) => {
     playRelayClick(state.settings.soundEnabled);
     setActiveView(view);
+    if (view === 'inicio') setMissTapCount(0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleMissInteract = () => {
     playMissChime(state.settings.soundEnabled);
-    const nextQuote =
-      quoteIndex === 0 ? getTimeGreeting(currentTime) : MISS_MINUTES_QUOTES[quoteIndex - 1];
-    setQuoteIndex((i) => (i + 1) % (MISS_MINUTES_QUOTES.length + 1));
-    flashMissReaction('speaking', nextQuote, 3800);
+    if (missTapCount === 0) {
+      if (!liveWeather) fetchLiveWeather();
+      flashMissReaction('speaking', formatMissWeather(liveWeather), 5000);
+    } else {
+      const nextQuote = MISS_MINUTES_QUOTES[quoteIndex % MISS_MINUTES_QUOTES.length];
+      setQuoteIndex((i) => i + 1);
+      flashMissReaction('speaking', nextQuote, 4200);
+    }
+    setMissTapCount((n) => n + 1);
   };
 
   const handleSaveApp = (
@@ -640,7 +729,20 @@ export default function App() {
         }`}
       >
         {activeView === 'inicio' && (
-          <div className="animate-panel-reveal mx-auto flex max-w-xl flex-col gap-5">
+          <div
+            onTouchStart={(e) => {
+              swipeStartYRef.current = e.touches[0]?.clientY ?? null;
+            }}
+            onTouchEnd={(e) => {
+              const startY = swipeStartYRef.current;
+              const endY = e.changedTouches[0]?.clientY ?? null;
+              swipeStartYRef.current = null;
+              if (startY !== null && endY !== null && startY - endY > 75) {
+                handleNavigate('aplicaciones');
+              }
+            }}
+            className="animate-panel-reveal mx-auto flex max-w-xl flex-col gap-5"
+          >
             {/* 1. Hora digital */}
             <section className="text-center">
               <p className="font-mono text-xs tracking-wide text-[#C9A25E] sm:text-sm">
@@ -683,6 +785,7 @@ export default function App() {
                   currentTime={currentTime}
                   mood={missMood}
                   size="hero"
+                  weatherVibe={liveWeather?.vibe ?? 'neutral'}
                   onInteract={handleMissInteract}
                 />
               </section>

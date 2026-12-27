@@ -1,19 +1,63 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MissMood } from '../types';
 
+export type WeatherVibe =
+  | 'neutral'
+  | 'sunny'
+  | 'cloudy'
+  | 'fog'
+  | 'rain'
+  | 'storm'
+  | 'snow';
+
 interface MissMinutesProps {
   currentTime: Date;
   mood: MissMood;
   size?: 'hero' | 'compact';
+  weatherVibe?: WeatherVibe;
   onInteract?: () => void;
 }
 
 const DIAL_TICKS = Array.from({ length: 12 }, (_, i) => i * 30);
 
+const RAIN_DROPS = [
+  { x: 24, delay: '0s' },
+  { x: 54, delay: '-0.5s' },
+  { x: 84, delay: '-1.0s' },
+  { x: 118, delay: '-0.25s' },
+  { x: 152, delay: '-0.78s' },
+  { x: 186, delay: '-0.38s' },
+  { x: 212, delay: '-0.92s' },
+  { x: 40, delay: '-1.18s' },
+  { x: 200, delay: '-0.12s' },
+];
+
+const SNOW_FLAKES = [
+  { x: 28, r: 3.2, delay: '0s' },
+  { x: 58, r: 2.5, delay: '-1.4s' },
+  { x: 92, r: 2.8, delay: '-2.7s' },
+  { x: 128, r: 3.3, delay: '-0.9s' },
+  { x: 166, r: 2.4, delay: '-2.2s' },
+  { x: 198, r: 2.9, delay: '-0.5s' },
+  { x: 214, r: 2.5, delay: '-1.9s' },
+  { x: 44, r: 2.6, delay: '-3.1s' },
+];
+
+const HALO_BY_WEATHER: Record<WeatherVibe, string> = {
+  neutral: 'bg-[#E88528]/20 group-hover:bg-[#F4A340]/30',
+  sunny: 'bg-[#FFA938]/32 group-hover:bg-[#FFC45C]/42',
+  cloudy: 'bg-[#9E8E76]/24 group-hover:bg-[#B8A68E]/32',
+  fog: 'bg-[#C4B7A3]/24 group-hover:bg-[#D4C7B2]/32',
+  rain: 'bg-[#5E88A8]/26 group-hover:bg-[#76A4C6]/35',
+  storm: 'bg-[#4C6E8F]/30 group-hover:bg-[#6D93B8]/40',
+  snow: 'bg-[#CBE6F7]/28 group-hover:bg-[#E1F2FC]/38',
+};
+
 export function MissMinutes({
   currentTime,
   mood,
   size = 'hero',
+  weatherVibe = 'neutral',
   onInteract,
 }: MissMinutesProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -91,16 +135,18 @@ export function MissMinutes({
         bounce ? 'scale-95' : 'hover:scale-[1.03]'
       }`}
     >
-      {/* Subtle warm phosphor halo behind the clock body */}
+      {/* Weather-reactive phosphor halo behind the clock body */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-4 rounded-full bg-[#E88528]/20 blur-2xl transition-opacity duration-300 group-hover:bg-[#F4A340]/30"
+        className={`pointer-events-none absolute inset-4 rounded-full blur-2xl transition-colors duration-500 ${HALO_BY_WEATHER[weatherVibe]}`}
       />
 
       <svg
         ref={svgRef}
         viewBox="0 0 240 240"
-        className={`relative z-10 ${dimensionClass} animate-miss-float select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.5)]`}
+        className={`relative z-10 ${dimensionClass} ${
+          weatherVibe === 'snow' ? 'animate-mm-shiver' : 'animate-miss-float'
+        } select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.5)]`}
         role="img"
         aria-label="Reloj animado Miss Minutes mostrando la hora actual"
       >
@@ -115,6 +161,41 @@ export function MissMinutes({
             <stop offset="100%" stopColor="#E88528" stopOpacity="0" />
           </radialGradient>
         </defs>
+
+        {/* Background weather environment */}
+        {weatherVibe === 'sunny' && (
+          <g className="animate-mm-rays" aria-hidden="true">
+            {DIAL_TICKS.map((angle) => (
+              <line
+                key={`sun-${angle}`}
+                x1="120"
+                y1="22"
+                x2="120"
+                y2="37"
+                stroke="#FFD07A"
+                strokeOpacity="0.45"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                transform={`rotate(${angle} 120 118)`}
+              />
+            ))}
+          </g>
+        )}
+        {weatherVibe === 'cloudy' && (
+          <g className="animate-mm-cloud" fill="#D8C9B0" fillOpacity="0.28" aria-hidden="true">
+            <ellipse cx="52" cy="44" rx="22" ry="12" />
+            <ellipse cx="72" cy="40" rx="18" ry="10" />
+            <ellipse cx="172" cy="52" rx="20" ry="11" />
+            <ellipse cx="190" cy="48" rx="16" ry="9" />
+          </g>
+        )}
+        {weatherVibe === 'fog' && (
+          <g className="animate-mm-fog" fill="#D8CCB8" fillOpacity="0.22" aria-hidden="true">
+            <ellipse cx="120" cy="64" rx="96" ry="9" />
+            <ellipse cx="116" cy="182" rx="98" ry="9" />
+            <ellipse cx="124" cy="204" rx="90" ry="8" />
+          </g>
+        )}
 
         {/* Left cartoon leg & shoe */}
         <g stroke="#241509" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
@@ -375,6 +456,53 @@ export function MissMinutes({
             strokeWidth="4"
             strokeLinecap="round"
           />
+        )}
+        {/* Foreground weather particles */}
+        {(weatherVibe === 'rain' || weatherVibe === 'storm') && (
+          <g aria-hidden="true">
+            {RAIN_DROPS.map((drop) => (
+              <line
+                key={`rain-${drop.x}`}
+                x1={drop.x}
+                y1="12"
+                x2={drop.x - 5}
+                y2="25"
+                stroke={weatherVibe === 'storm' ? '#9CC7EA' : '#A9D1EF'}
+                strokeOpacity={weatherVibe === 'storm' ? '0.78' : '0.62'}
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="animate-mm-rain"
+                style={{ animationDelay: drop.delay }}
+              />
+            ))}
+            {weatherVibe === 'storm' && (
+              <path
+                d="M188 20 L176 44 L186 44 L170 72"
+                fill="none"
+                stroke="#FFE88C"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="animate-mm-lightning"
+              />
+            )}
+          </g>
+        )}
+        {weatherVibe === 'snow' && (
+          <g aria-hidden="true">
+            {SNOW_FLAKES.map((flake) => (
+              <circle
+                key={`snow-${flake.x}`}
+                cx={flake.x}
+                cy="12"
+                r={flake.r}
+                fill="#EEF7FF"
+                fillOpacity="0.88"
+                className="animate-mm-snow"
+                style={{ animationDelay: flake.delay }}
+              />
+            ))}
+          </g>
         )}
       </svg>
     </button>

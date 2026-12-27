@@ -1,6 +1,5 @@
 package com.senda.launcher.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -31,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +43,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.senda.launcher.model.InstalledApp
@@ -62,6 +66,7 @@ fun AvtHomeTab(
     currentTimeMillis: Long,
     showMissMinutes: Boolean,
     monochromeIcons: Boolean,
+    weatherVibe: AvtWeatherVibe = AvtWeatherVibe.NEUTRAL,
     missBubble: String?,
     onMissClick: () -> Unit,
     onOpenAppsTab: () -> Unit,
@@ -82,18 +87,53 @@ fun AvtHomeTab(
 ) {
     val scrollState = rememberScrollState()
     val pendingBranches = remember(branches) { sortBranchesByTime(branches).filter { !it.completed } }
+    val currentOnOpenAppsTab by rememberUpdatedState(onOpenAppsTab)
     var dragUpTotal by remember { mutableFloatStateOf(0f) }
+
+    val swipeUpConnection = remember {
+        object : NestedScrollConnection {
+            private var overscrollUp = 0f
+            private var triggered = false
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    if (available.y < 0f && !triggered) {
+                        overscrollUp += -available.y
+                        if (overscrollUp > 100f) {
+                            triggered = true
+                            overscrollUp = 0f
+                            currentOnOpenAppsTab()
+                        }
+                    } else if (available.y > 0f) {
+                        overscrollUp = 0f
+                    }
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                overscrollUp = 0f
+                triggered = false
+                return Velocity.Zero
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .nestedScroll(swipeUpConnection)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragStart = { dragUpTotal = 0f },
                     onDragCancel = { dragUpTotal = 0f },
                     onDragEnd = {
-                        if (dragUpTotal < -160f) {
-                            onOpenAppsTab()
+                        if (dragUpTotal < -95f) {
+                            currentOnOpenAppsTab()
                         }
                         dragUpTotal = 0f
                     },
@@ -181,6 +221,7 @@ fun AvtHomeTab(
                         currentTimeMillis = currentTimeMillis,
                         size = 176.dp,
                         speaking = missBubble != null,
+                        weatherVibe = weatherVibe,
                         onClick = onMissClick
                     )
                     androidx.compose.animation.AnimatedVisibility(
@@ -427,6 +468,22 @@ fun AvtHomeTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .pointerInput(Unit) {
+                    var dockDragUp = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { dockDragUp = 0f },
+                        onDragCancel = { dockDragUp = 0f },
+                        onDragEnd = {
+                            if (dockDragUp < -60f) {
+                                currentOnOpenAppsTab()
+                            }
+                            dockDragUp = 0f
+                        },
+                        onVerticalDrag = { _, dragAmount ->
+                            dockDragUp += dragAmount
+                        }
+                    )
+                }
                 .padding(horizontal = 18.dp)
                 .padding(bottom = 12.dp, top = 4.dp)
         ) {

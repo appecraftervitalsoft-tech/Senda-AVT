@@ -3,6 +3,8 @@ package com.senda.launcher.ui
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import com.senda.launcher.R
+import com.senda.launcher.model.WeatherInfo
+import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,6 +66,52 @@ data class AvtNote(
     val updatedAt: String
 )
 
+enum class AvtWeatherVibe {
+    NEUTRAL,
+    SUNNY,
+    CLOUDY,
+    FOG,
+    RAIN,
+    STORM,
+    SNOW
+}
+
+fun classifyWeatherVibe(condition: String?): AvtWeatherVibe {
+    val c = condition?.trim()?.lowercase().orEmpty()
+    return when {
+        c.isEmpty() -> AvtWeatherVibe.NEUTRAL
+        "tormenta" in c || "storm" in c || "rayo" in c -> AvtWeatherVibe.STORM
+        "nieve" in c || "snow" in c || "aguanieve" in c || "helada" in c -> AvtWeatherVibe.SNOW
+        "lluvia" in c || "llovizna" in c || "chubasco" in c || "rain" in c -> AvtWeatherVibe.RAIN
+        "niebla" in c || "bruma" in c || "fog" in c -> AvtWeatherVibe.FOG
+        "nublado" in c || "nube" in c || "cloud" in c -> AvtWeatherVibe.CLOUDY
+        "despejado" in c || "soleado" in c || "sol" in c || "clear" in c -> AvtWeatherVibe.SUNNY
+        else -> AvtWeatherVibe.NEUTRAL
+    }
+}
+
+fun formatMissMinutesWeather(weather: WeatherInfo?, useFahrenheit: Boolean): String {
+    if (weather == null) {
+        return "Sin clima aún. Activa GPS o ciudad en Ajustes."
+    }
+    val unit = if (useFahrenheit) "°F" else "°C"
+    val conv: (Int) -> Int = { c ->
+        if (useFahrenheit) (c * 9.0 / 5.0 + 32.0).roundToInt() else c
+    }
+    val temp = conv(weather.tempCelsius)
+    val feels = weather.feelsLikeCelsius?.let(conv) ?: temp
+    val vibeComment = when (classifyWeatherVibe(weather.condition)) {
+        AvtWeatherVibe.STORM -> "¡A cubierto! Ni se te ocurra salir."
+        AvtWeatherVibe.RAIN -> "Saca paraguas, no seas valiente."
+        AvtWeatherVibe.SNOW -> "Helado afuera. Quédate enfocando."
+        AvtWeatherVibe.FOG -> "No se ve nada. Igual que tus metas."
+        AvtWeatherVibe.CLOUDY -> "Cielo gris, perfecto para trabajar."
+        AvtWeatherVibe.SUNNY -> "Buen sol afuera, suelta un rato el cel."
+        AvtWeatherVibe.NEUTRAL -> "Clima estable. Sin excusas."
+    }
+    return "${weather.condition} · $temp$unit (sensación $feels$unit). $vibeComment"
+}
+
 data class AvtPrefsState(
     val wallpaper: AvtWallpaper = AvtWallpaper.CORREDOR,
     val wallpaperOpacity: Int = 58,
@@ -72,6 +120,7 @@ data class AvtPrefsState(
     val monochromeIcons: Boolean = true,
     val showSeconds: Boolean = false,
     val use24Hour: Boolean = true,
+    val appsViewMode: String = "grid",
     val completedSessions: Int = 0,
     val totalFocusMinutes: Int = 0,
     val branches: List<AvtBranch> = defaultAvtBranches(),
@@ -179,6 +228,7 @@ object AvtStore {
                 monochromeIcons = obj.optBoolean("monochromeIcons", true),
                 showSeconds = obj.optBoolean("showSeconds", false),
                 use24Hour = obj.optBoolean("use24Hour", true),
+                appsViewMode = obj.optString("appsViewMode", "grid"),
                 completedSessions = obj.optInt("completedSessions", 0),
                 totalFocusMinutes = obj.optInt("totalFocusMinutes", 0),
                 branches = sortBranchesByTime(branches),
@@ -222,6 +272,7 @@ object AvtStore {
                 .put("monochromeIcons", state.monochromeIcons)
                 .put("showSeconds", state.showSeconds)
                 .put("use24Hour", state.use24Hour)
+                .put("appsViewMode", state.appsViewMode)
                 .put("completedSessions", state.completedSessions)
                 .put("totalFocusMinutes", state.totalFocusMinutes)
                 .put("branches", branchesArr)

@@ -60,13 +60,12 @@ fun SettingsScreen(
     var webAppTitle by remember { mutableStateOf("") }
     var webAppUrl by remember { mutableStateOf("") }
 
-    val (bgColor, surfaceColor, fgColor, mutedColor) = when (settings.theme) {
-        LauncherThemeMode.CLARO -> listOf(Color(0xFFF7F2E7), Color(0xFFFFFBF2), Color(0xFF23160B), Color(0xFF8C6B46))
-        LauncherThemeMode.PIZARRA -> listOf(Color(0xFF16100A), Color(0xFF241A10), Color(0xFFFFDDA6), Color(0xFFC9A25E))
-        LauncherThemeMode.EREADER -> listOf(Color(0xFFEFE4C8), Color(0xFFE5D6B2), Color(0xFF2A1B0E), Color(0xFF785838))
-        LauncherThemeMode.AMOLED -> listOf(Color(0xFF120D08), Color(0xFF1D150D), Color(0xFFF5DFBC), Color(0xFFC9A25E))
-    }
-    val fontFamily = if (settings.theme == LauncherThemeMode.EREADER) FontFamily.Serif else FontFamily.SansSerif
+    val bgColor = AvtColors.Background
+    val surfaceColor = AvtColors.Surface
+    val fgColor = AvtColors.Cream
+    val accentColor = AvtColors.AmberBright
+    val mutedColor = AvtColors.Gold
+    val fontFamily = FontFamily.SansSerif
     val swapSlotIndex = if (page.startsWith("swap:")) page.removePrefix("swap:").toIntOrNull() else null
 
     val selectedWeatherAppLabel = remember(apps, settings.weatherAppPackage) {
@@ -91,11 +90,11 @@ fun SettingsScreen(
                 text = when {
                     swapSlotIndex != null -> "Cambiar icono #${swapSlotIndex + 1} del dock"
                     page == "pinned" -> "Editar fijadas (${pinnedPackages.size})"
-                    page == "dock" -> "Apps del dock (${settings.dockCount})"
+                    page == "dock" -> "Apps del dock (4 espacios)"
                     page == "weather_app" -> "App de clima al tocar"
-                    else -> "Opciones de Senda"
+                    else -> "Ajustes avanzados"
                 },
-                color = fgColor,
+                color = accentColor,
                 fontSize = 20.sp,
                 fontFamily = fontFamily,
                 fontWeight = FontWeight.SemiBold
@@ -233,7 +232,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${pinnedPackages.size} fijadas (máx. 6 visibles en inicio)",
+                        text = "${pinnedPackages.size} fijadas (máx. 4 visibles en inicio)",
                         color = mutedColor,
                         fontSize = 12.sp,
                         fontFamily = fontFamily
@@ -322,8 +321,7 @@ fun SettingsScreen(
                                 val next = if (inDock) {
                                     settings.dockPackages.filter { it != app.packageName }
                                 } else {
-                                    val limit = if (settings.dockCount == 0) 4 else settings.dockCount
-                                    (settings.dockPackages + app.packageName).takeLast(limit)
+                                    (settings.dockPackages + app.packageName).takeLast(4)
                                 }
                                 onUpdateSettings(settings.copy(dockPackages = next))
                             }
@@ -350,98 +348,34 @@ fun SettingsScreen(
                     .padding(top = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                OptionSectionTitle("Tema visual", mutedColor, fontFamily)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LauncherThemeMode.entries.forEach { mode ->
-                        ChoiceChip(
-                            label = mode.labelEs,
-                            selected = settings.theme == mode,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            fontFamily = fontFamily,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onUpdateSettings(settings.copy(theme = mode)) }
-                        )
+                OptionSectionTitle("Inicio y accesos", mutedColor, fontFamily)
+                SettingsActionRow(
+                    title = "Editar apps fijadas (4 en inicio)",
+                    value = "${pinnedPackages.size} fijadas",
+                    fgColor = fgColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    onClick = { page = "pinned" }
+                )
+                SettingsActionRow(
+                    title = "Elegir apps del dock fijo (4)",
+                    value = "Configurar",
+                    fgColor = fgColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    onClick = { page = "dock" }
+                )
+                SettingsSwitchRow(
+                    title = "Modo enfoque (ocultar Social y Juegos)",
+                    checked = settings.focusMode,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings(settings.copy(focusMode = enabled))
                     }
-                }
-
-                OptionSectionTitle("Tamaño de letra de la lista", mutedColor, fontFamily)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FontScaleMode.entries.forEach { scale ->
-                        ChoiceChip(
-                            label = scale.labelEs,
-                            selected = settings.fontScale == scale,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            fontFamily = fontFamily,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onUpdateSettings(settings.copy(fontScale = scale)) }
-                        )
-                    }
-                }
-
-                OptionSectionTitle("Tamaño del reloj", mutedColor, fontFamily)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ClockScaleMode.entries.forEach { scale ->
-                        ChoiceChip(
-                            label = scale.labelEs,
-                            selected = settings.clockScale == scale,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            fontFamily = fontFamily,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onUpdateSettings(settings.copy(clockScale = scale)) }
-                        )
-                    }
-                }
-
-                OptionSectionTitle("Iconos de aplicaciones", mutedColor, fontFamily)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconStyleMode.entries.forEach { style ->
-                        ChoiceChip(
-                            label = style.labelEs,
-                            selected = settings.iconStyle == style,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            fontFamily = fontFamily,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onUpdateSettings(settings.copy(iconStyle = style)) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OptionSectionTitle("Dock inferior (mantener pulsado para cambiar)", mutedColor, fontFamily)
-                    Text(
-                        text = "Elegir apps",
-                        color = fgColor,
-                        fontSize = 13.sp,
-                        fontFamily = fontFamily,
-                        modifier = Modifier.clickable { page = "dock" }.padding(4.dp)
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 3, 4, 5).forEach { count ->
-                        ChoiceChip(
-                            label = if (count == 0) "No" else "$count apps",
-                            selected = settings.dockCount == count,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            fontFamily = fontFamily,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onUpdateSettings(settings.copy(dockCount = count)) }
-                        )
-                    }
-                }
+                )
 
                 HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
 
@@ -487,17 +421,6 @@ fun SettingsScreen(
                         )
                     }
                 }
-                SettingsSwitchRow(
-                    title = "Sector de notificaciones en pantalla",
-                    checked = settings.showNotificationsPanel,
-                    fgColor = fgColor,
-                    surfaceColor = surfaceColor,
-                    mutedColor = mutedColor,
-                    fontFamily = fontFamily,
-                    onCheckedChange = { enabled ->
-                        onUpdateSettings(settings.copy(showNotificationsPanel = enabled))
-                    }
-                )
                 SettingsActionRow(
                     title = "Permiso de acceso a notificaciones",
                     value = if (notificationPermissionGranted) "Concedido" else "Activar",
@@ -519,9 +442,9 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
 
-                // Clima en pantalla
+                // Clima en Miss Minutes
                 SettingsSwitchRow(
-                    title = "Clima en pantalla",
+                    title = "Clima en Miss Minutes",
                     checked = settings.showWeather,
                     fgColor = fgColor,
                     surfaceColor = surfaceColor,
@@ -534,17 +457,6 @@ fun SettingsScreen(
 
                 if (settings.showWeather) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SettingsSwitchRow(
-                            title = "Icono de clima grande junto al reloj",
-                            checked = settings.weatherBesideClock,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            fontFamily = fontFamily,
-                            onCheckedChange = { enabled ->
-                                onUpdateSettings(settings.copy(weatherBesideClock = enabled))
-                            }
-                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -649,46 +561,7 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
 
-                SettingsActionRow(
-                    title = "Editar aplicaciones fijadas",
-                    value = "${pinnedPackages.size} fijadas",
-                    fgColor = fgColor,
-                    mutedColor = mutedColor,
-                    fontFamily = fontFamily,
-                    onClick = { page = "pinned" }
-                )
-                SettingsSwitchRow(
-                    title = "Mostrar 3 apps recientes junto a fijadas",
-                    checked = settings.showRecents,
-                    fgColor = fgColor,
-                    surfaceColor = surfaceColor,
-                    mutedColor = mutedColor,
-                    fontFamily = fontFamily,
-                    onCheckedChange = { enabled ->
-                        onUpdateSettings(settings.copy(showRecents = enabled))
-                    }
-                )
-                SettingsSwitchRow(
-                    title = "Modo enfoque (ocultar Social y Juegos)",
-                    checked = settings.focusMode,
-                    fgColor = fgColor,
-                    surfaceColor = surfaceColor,
-                    mutedColor = mutedColor,
-                    fontFamily = fontFamily,
-                    onCheckedChange = { enabled ->
-                        onUpdateSettings(settings.copy(focusMode = enabled))
-                    }
-                )
-
-                HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
-
-                OptionSectionTitle("Apps web / instaladas desde el navegador", mutedColor, fontFamily)
-                Text(
-                    text = "Senda acepta accesos directos enviados desde el navegador al agregar a pantalla de inicio, o puedes añadir cualquier enlace web aquí:",
-                    color = mutedColor,
-                    fontSize = 12.sp,
-                    fontFamily = fontFamily
-                )
+                OptionSectionTitle("Apps web / accesos directos", mutedColor, fontFamily)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(
                         modifier = Modifier
@@ -790,7 +663,7 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
 
-                OptionSectionTitle("Estación Reloj + Clima y salvapantallas", mutedColor, fontFamily)
+                OptionSectionTitle("Estación Reloj + Clima", mutedColor, fontFamily)
                 SettingsActionRow(
                     title = "Abrir estación Reloj + Clima (horizontal)",
                     value = "Mesa",
@@ -800,38 +673,24 @@ fun SettingsScreen(
                     onClick = onOpenDeskMode
                 )
                 SettingsActionRow(
-                    title = "Salvapantallas de Android (Reloj + Clima)",
+                    title = "Salvapantallas de Android",
                     value = "Configurar",
                     fgColor = fgColor,
                     mutedColor = mutedColor,
                     fontFamily = fontFamily,
                     onClick = onOpenDreamSettings
                 )
-                Text(
-                    text = "Podés entrar a Reloj + Clima desde el ícono de estación en Inicio o configurarlo como salvapantallas oficial de Android al cargar/bloquear.",
-                    color = mutedColor,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    fontFamily = fontFamily
-                )
 
                 HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
 
-                OptionSectionTitle("Seguridad y desbloqueo", mutedColor, fontFamily)
+                OptionSectionTitle("Seguridad", mutedColor, fontFamily)
                 SettingsActionRow(
-                    title = "Seguridad del teléfono (huella, patrón o bloqueo)",
+                    title = "Seguridad del teléfono (huella o bloqueo)",
                     value = "Ajustes",
                     fgColor = fgColor,
                     mutedColor = mutedColor,
                     fontFamily = fontFamily,
                     onClick = onOpenSecuritySettings
-                )
-                Text(
-                    text = "El bloqueo de pantalla y el desbloqueo por huella o patrón se gestionan directamente desde Android en un toque.",
-                    color = mutedColor,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    fontFamily = fontFamily
                 )
             }
         }
