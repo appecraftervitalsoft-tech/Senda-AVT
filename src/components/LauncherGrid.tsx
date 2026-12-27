@@ -1,0 +1,292 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowUpRight,
+  LayoutGrid,
+  List,
+  Pencil,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+} from 'lucide-react';
+import { APP_CATEGORIES } from '../data/defaults';
+import type { AppCategory, LauncherApp } from '../types';
+import { AppIcon } from './AppIcon';
+
+type FilterOption = 'Todas' | 'Favoritas' | AppCategory;
+
+interface LauncherGridProps {
+  apps: LauncherApp[];
+  viewMode: 'grid' | 'list';
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  onViewModeChange: (mode: 'grid' | 'list') => void;
+  onLaunch: (app: LauncherApp) => void;
+  onToggleFavorite: (id: string) => void;
+  onEdit: (app: LauncherApp) => void;
+  onDelete: (id: string) => void;
+  onAddNew: () => void;
+}
+
+const FILTER_OPTIONS: FilterOption[] = ['Todas', 'Favoritas', ...APP_CATEGORIES];
+
+export function LauncherGrid({
+  apps,
+  viewMode,
+  searchQuery,
+  onSearchChange,
+  onViewModeChange,
+  onLaunch,
+  onToggleFavorite,
+  onEdit,
+  onDelete,
+  onAddNew,
+}: LauncherGridProps) {
+  const [activeFilter, setActiveFilter] = useState<FilterOption>('Todas');
+  const [editingMode, setEditingMode] = useState(false);
+
+  const filteredApps = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return apps
+      .filter((app) => {
+        if (activeFilter === 'Favoritas' && !app.favorite) return false;
+        if (
+          activeFilter !== 'Todas' &&
+          activeFilter !== 'Favoritas' &&
+          app.category !== activeFilter
+        ) {
+          return false;
+        }
+        if (!query) return true;
+        return (
+          app.name.toLowerCase().includes(query) ||
+          app.category.toLowerCase().includes(query)
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [apps, activeFilter, searchQuery]);
+
+  return (
+    <section aria-label="Cajón de aplicaciones" className="space-y-5">
+      {/* Toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#C9A25E]"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Buscar apps..."
+            aria-label="Buscar apps"
+            className="h-10 w-full rounded-sm border border-[#DAAF72]/25 bg-[#18120B]/95 pl-9 pr-3 text-sm text-[#F5DFBC] placeholder:text-[#8E7350] focus:border-[#E88528] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setEditingMode((v) => !v)}
+            className={`h-10 rounded-sm border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+              editingMode
+                ? 'border-[#E88528] bg-[#E88528]/20 text-[#F4A340]'
+                : 'border-[#DAAF72]/20 bg-[#18120B] text-[#C9A25E] hover:text-[#F5DFBC]'
+            }`}
+          >
+            {editingMode ? 'Listo' : 'Organizar'}
+          </button>
+
+          <div className="flex items-center rounded-sm border border-[#DAAF72]/20 bg-[#18120B] p-0.5">
+            <button
+              type="button"
+              onClick={() => onViewModeChange('grid')}
+              aria-label="Cuadrícula"
+              className={`flex h-9 w-9 items-center justify-center rounded-sm transition-colors ${
+                viewMode === 'grid'
+                  ? 'bg-[#E88528] text-[#120D08]'
+                  : 'text-[#BFA075] hover:text-[#F5DFBC]'
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewModeChange('list')}
+              aria-label="Lista"
+              className={`flex h-9 w-9 items-center justify-center rounded-sm transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-[#E88528] text-[#120D08]'
+                  : 'text-[#BFA075] hover:text-[#F5DFBC]'
+              }`}
+            >
+              <List className="h-4 w-4" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={onAddNew}
+            aria-label="Nueva app"
+            className="inline-flex h-10 items-center gap-1.5 rounded-sm bg-[#E88528] px-3.5 text-xs font-semibold text-[#120D08] transition-colors hover:bg-[#F4A340] whitespace-nowrap shrink-0"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva
+          </button>
+        </div>
+      </div>
+
+      {/* Category tabs */}
+      <div
+        role="tablist"
+        className="flex gap-1 overflow-x-auto border-b border-[#DAAF72]/15 pb-2"
+      >
+        {FILTER_OPTIONS.map((filter) => {
+          const active = activeFilter === filter;
+          return (
+            <button
+              key={filter}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveFilter(filter)}
+              className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                active
+                  ? 'bg-[#2A1F14] text-[#F4A340] border-b-2 border-[#E88528]'
+                  : 'text-[#BFA075] hover:bg-[#1E160E] hover:text-[#F5DFBC]'
+              }`}
+            >
+              {filter}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* App Drawer Grid */}
+      {filteredApps.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-sm border border-[#DAAF72]/15 bg-[#18120B]/70 px-6 py-12 text-center">
+          <p className="font-display text-xl text-[#F5DFBC]">Sin resultados</p>
+          <button
+            type="button"
+            onClick={() => {
+              onSearchChange('');
+              setActiveFilter('Todas');
+            }}
+            className="mt-4 rounded-sm border border-[#DAAF72]/25 px-4 py-1.5 text-xs text-[#F5DFBC] hover:bg-[#2A1F14]"
+          >
+            Restablecer filtro
+          </button>
+        </div>
+      ) : viewMode === 'grid' ? (
+        <div className="grid grid-cols-4 gap-x-3 gap-y-6 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7">
+          {filteredApps.map((app) => (
+            <div key={app.id} className="group relative flex flex-col items-center">
+              {editingMode && (
+                <div className="absolute -top-2 right-1 z-20 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onEdit(app)}
+                    aria-label={`Editar ${app.name}`}
+                    className="flex h-6 w-6 items-center justify-center rounded-full border border-[#E88528]/60 bg-[#18120B] text-[#F4A340]"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDelete(app.id)}
+                    aria-label={`Eliminar ${app.name}`}
+                    className="flex h-6 w-6 items-center justify-center rounded-full border border-[#D95335]/70 bg-[#18120B] text-[#FF9E88]"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => (editingMode ? onEdit(app) : onLaunch(app))}
+                className="flex w-full flex-col items-center gap-2 focus:outline-none"
+              >
+                <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[16px] border border-[#E88528]/28 text-[#F4A340] transition-all duration-150 group-hover:border-[#F4A340]/75 group-hover:text-[#FFD592] sm:h-16 sm:w-16">
+                  <AppIcon icon={app.icon} className="h-6 w-6 sm:h-7 sm:w-7" />
+                  {app.shortcutKey && (
+                    <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-sm border border-[#E88528]/45 bg-[#120D08] font-mono text-[9px] text-[#F4A340]">
+                      {app.shortcutKey}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-full truncate text-xs font-medium text-[#F5DFBC]">
+                  {app.name}
+                </span>
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="divide-y divide-[#DAAF72]/12 rounded-sm border border-[#DAAF72]/18 bg-[#18120B]/92">
+          {filteredApps.map((app) => (
+            <div
+              key={app.id}
+              className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[#231910]"
+            >
+              <button
+                type="button"
+                onClick={() => onLaunch(app)}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+              >
+                <span className="avt-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#E88528]/28 text-[#F4A340]">
+                  <AppIcon icon={app.icon} className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-[#F5DFBC]">{app.name}</div>
+                  <div className="text-xs text-[#9E825E]">
+                    {app.category}
+                    {app.shortcutKey ? ` · [${app.shortcutKey}]` : ''}
+                  </div>
+                </div>
+              </button>
+
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(app.id)}
+                  aria-label={`Favorito ${app.name}`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-sm ${
+                    app.favorite ? 'text-[#F4A340]' : 'text-[#8C7250] hover:text-[#F5DFBC]'
+                  }`}
+                >
+                  <Star className="h-4 w-4" fill={app.favorite ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onEdit(app)}
+                  aria-label={`Editar ${app.name}`}
+                  className="flex h-9 w-9 items-center justify-center rounded-sm text-[#9C805B] hover:bg-[#2A1F14] hover:text-[#F5DFBC]"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDelete(app.id)}
+                  aria-label={`Eliminar ${app.name}`}
+                  className="flex h-9 w-9 items-center justify-center rounded-sm text-[#9C805B] hover:bg-[#D95335]/15 hover:text-[#FF9E88]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onLaunch(app)}
+                  aria-label={`Abrir ${app.name}`}
+                  className="flex h-9 w-9 items-center justify-center rounded-sm text-[#F4A340] hover:bg-[#E88528]/15"
+                >
+                  <ArrowUpRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

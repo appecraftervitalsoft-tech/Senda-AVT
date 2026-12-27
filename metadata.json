@@ -1,0 +1,6 @@
+{
+  "name": "Senda AVL",
+  "description": "Lanzador de aplicaciones y panel de productividad con estética retro-futurista inspirada en la Autoridad de Variación Temporal y el reloj interactivo Miss Minutes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

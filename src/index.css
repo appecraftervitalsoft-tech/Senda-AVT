@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Oswald", sans-serif;
+  --font-sans: "Public Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --color-avl-void: #120D08;
+  --color-avl-base: #18120B;
+  --color-avl-surface: #21180F;
+  --color-avl-elevated: #2A1F14;
+  --color-avl-border: rgba(232, 133, 40, 0.22);
+  --color-avl-border-subtle: rgba(218, 175, 114, 0.14);
+  --color-avl-amber: #E88528;
+  --color-avl-amber-bright: #F4A340;
+  --color-avl-brass: #C9A25E;
+  --color-avl-cream: #F5DFBC;
+  --color-avl-muted: #BFA075;
+  --color-avl-crimson: #D95335;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #120D08;
+  color: #F5DFBC;
+  font-family: var(--font-sans);
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle mid-century amber CRT overlay — toggled via Settings */
+.crt-scanlines {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(18, 13, 8, 0.22) 0px,
+      rgba(18, 13, 8, 0.22) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+}
+
+.crt-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 52%,
+    rgba(10, 6, 3, 0.52) 100%
+  );
+}
+
+.avl-grid-lines {
+  background-image:
+    linear-gradient(to right, rgba(232, 133, 40, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(232, 133, 40, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Subtle amber phosphor text glow for primary display numerals */
+.amber-phosphor {
+  text-shadow: 0 0 18px rgba(232, 133, 40, 0.3);
+}
+
+/* Delicate compositor-only animations respecting reduced motion */
+@keyframes miss-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes miss-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-8deg);
+  }
+}
+
+@keyframes timeline-flow {
+  0% {
+    stroke-dashoffset: 64;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes panel-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-miss-float {
+  animation: miss-float 4.2s ease-in-out infinite;
+}
+
+.animate-miss-wave {
+  transform-origin: 48px 128px;
+  animation: miss-wave 2.4s ease-in-out infinite;
+}
+
+.animate-timeline-flow {
+  stroke-dasharray: 10 6;
+  animation: timeline-flow 2.8s linear infinite;
+}
+
+.animate-panel-reveal {
+  animation: panel-reveal 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Refined AVT Android squircle icon bezel */
+.avt-icon-tile {
+  background: linear-gradient(155deg, #2B1F13 0%, #16100A 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 168, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 6px 14px rgba(0, 0, 0, 0.36);
+}
+
+.avt-icon-tile:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-miss-float,
+  .animate-miss-wave,
+  .animate-timeline-flow,
+  .animate-panel-reveal {
+    animation: none;
+  }
+}
+
+/* Refined dark amber scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #140E09;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 162, 94, 0.28);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(232, 133, 40, 0.5);
+}
