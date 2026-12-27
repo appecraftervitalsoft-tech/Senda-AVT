@@ -1,0 +1,334 @@
+package com.senda.launcher.ui
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import java.util.Calendar
+import kotlinx.coroutines.delay
+
+@Composable
+fun MissMinutesHero(
+    currentTimeMillis: Long,
+    size: Dp = 196.dp,
+    speaking: Boolean = false,
+    onClick: () -> Unit
+) {
+    val infinite = rememberInfiniteTransition(label = "miss_minutes")
+    val floatY by infinite.animateFloat(
+        initialValue = -4f,
+        targetValue = 5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "floatY"
+    )
+    val waveDeg by infinite.animateFloat(
+        initialValue = -7f,
+        targetValue = 9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "waveDeg"
+    )
+
+    var isBlinking by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3400L)
+            isBlinking = true
+            delay(145L)
+            isBlinking = false
+        }
+    }
+
+    val cal = remember(currentTimeMillis) {
+        Calendar.getInstance().apply {
+            timeInMillis = if (currentTimeMillis > 0L) currentTimeMillis else System.currentTimeMillis()
+        }
+    }
+    val seconds = cal.get(Calendar.SECOND)
+    val minutes = cal.get(Calendar.MINUTE)
+    val hours = cal.get(Calendar.HOUR)
+    val secondAngle = seconds * 6f
+    val minuteAngle = minutes * 6f + seconds * 0.1f
+    val hourAngle = hours * 30f + minutes * 0.5f
+
+    val interaction = remember { MutableInteractionSource() }
+    val leftLeg = remember { Path() }
+    val leftShoe = remember { Path() }
+    val rightLeg = remember { Path() }
+    val rightShoe = remember { Path() }
+    val leftArm = remember { Path() }
+    val leftGlove = remember { Path() }
+    val rightArm = remember { Path() }
+    val rightGlove = remember { Path() }
+    val leftBrow = remember { Path() }
+    val rightBrow = remember { Path() }
+    val mouthPath = remember { Path() }
+    val tonguePath = remember { Path() }
+    val eyeHighlight = remember { Path() }
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer { translationY = floatY }
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val s = minOf(this.size.width, this.size.height) / 240f
+            if (s <= 0f) return@Canvas
+            val ink = Color(0xFF241509)
+            val cream = Color(0xFFFFF3DC)
+            val shoeCream = Color(0xFFF7DFB3)
+
+            // Warm phosphor halo behind clock body
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x55E88528), Color(0x1AE88528), Color.Transparent),
+                    center = Offset(120f * s, 118f * s),
+                    radius = 112f * s
+                ),
+                radius = 112f * s,
+                center = Offset(120f * s, 118f * s)
+            )
+
+            // Left cartoon leg & shoe
+            leftLeg.reset()
+            leftLeg.moveTo(98f * s, 184f * s)
+            leftLeg.cubicTo(95f * s, 196f * s, 92f * s, 206f * s, 90f * s, 214f * s)
+            drawPath(leftLeg, ink, style = Stroke(4f * s, cap = StrokeCap.Round))
+
+            leftShoe.reset()
+            leftShoe.moveTo(76f * s, 215f * s)
+            leftShoe.cubicTo(76f * s, 206f * s, 95f * s, 204f * s, 102f * s, 212f * s)
+            leftShoe.cubicTo(104f * s, 219f * s, 80f * s, 223f * s, 76f * s, 215f * s)
+            leftShoe.close()
+            drawPath(leftShoe, shoeCream)
+            drawPath(leftShoe, ink, style = Stroke(3.6f * s, join = StrokeJoin.Round))
+
+            // Right cartoon leg & shoe
+            rightLeg.reset()
+            rightLeg.moveTo(142f * s, 184f * s)
+            rightLeg.cubicTo(145f * s, 196f * s, 148f * s, 206f * s, 150f * s, 214f * s)
+            drawPath(rightLeg, ink, style = Stroke(4f * s, cap = StrokeCap.Round))
+
+            rightShoe.reset()
+            rightShoe.moveTo(164f * s, 215f * s)
+            rightShoe.cubicTo(164f * s, 206f * s, 145f * s, 204f * s, 138f * s, 212f * s)
+            rightShoe.cubicTo(136f * s, 219f * s, 160f * s, 223f * s, 164f * s, 215f * s)
+            rightShoe.close()
+            drawPath(rightShoe, shoeCream)
+            drawPath(rightShoe, ink, style = Stroke(3.6f * s, join = StrokeJoin.Round))
+
+            // Left waving arm & cream glove
+            rotate(degrees = waveDeg, pivot = Offset(52f * s, 128f * s)) {
+                leftArm.reset()
+                leftArm.moveTo(52f * s, 128f * s)
+                leftArm.cubicTo(36f * s, 123f * s, 26f * s, 108f * s, 24f * s, 94f * s)
+                drawPath(leftArm, ink, style = Stroke(5f * s, cap = StrokeCap.Round))
+
+                translate(left = 22f * s, top = 86f * s) {
+                    leftGlove.reset()
+                    leftGlove.moveTo(-8f * s, 6f * s)
+                    leftGlove.cubicTo(-12f * s, 0f, -10f * s, -11f * s, -4f * s, -11f * s)
+                    leftGlove.cubicTo(0f, -11f * s, 0f, -5f * s, 1f * s, -4f * s)
+                    leftGlove.cubicTo(1f * s, -10f * s, 5f * s, -15f * s, 9f * s, -13f * s)
+                    leftGlove.cubicTo(12f * s, -11f * s, 9f * s, -3f * s, 8f * s, -1f * s)
+                    leftGlove.cubicTo(11f * s, -5f * s, 15f * s, -4f * s, 15f * s, 0f)
+                    leftGlove.cubicTo(15f * s, 5f * s, 11f * s, 9f * s, 7f * s, 11f * s)
+                    leftGlove.cubicTo(4f * s, 14f * s, -6f * s, 14f * s, -8f * s, 6f * s)
+                    leftGlove.close()
+                    drawPath(leftGlove, cream)
+                    drawPath(leftGlove, ink, style = Stroke(3f * s, join = StrokeJoin.Round))
+                    drawLine(ink, Offset(-4f * s, 4f * s), Offset(2f * s, 4f * s), 1.8f * s, StrokeCap.Round)
+                }
+            }
+
+            // Right confident arm & cream glove
+            rightArm.reset()
+            rightArm.moveTo(188f * s, 128f * s)
+            rightArm.cubicTo(202f * s, 132f * s, 210f * s, 144f * s, 212f * s, 156f * s)
+            drawPath(rightArm, ink, style = Stroke(5f * s, cap = StrokeCap.Round))
+
+            translate(left = 212f * s, top = 160f * s) {
+                rightGlove.reset()
+                rightGlove.moveTo(-8f * s, -4f * s)
+                rightGlove.cubicTo(-10f * s, 3f * s, -6f * s, 12f * s, 1f * s, 12f * s)
+                rightGlove.cubicTo(8f * s, 12f * s, 11f * s, 5f * s, 9f * s, -1f * s)
+                rightGlove.cubicTo(8f * s, -6f * s, 4f * s, -9f * s, 0f, -9f * s)
+                rightGlove.cubicTo(-4f * s, -9f * s, -7f * s, -7f * s, -8f * s, -4f * s)
+                rightGlove.close()
+                drawPath(rightGlove, cream)
+                drawPath(rightGlove, ink, style = Stroke(3f * s, join = StrokeJoin.Round))
+                drawLine(ink, Offset(-3f * s, 1f * s), Offset(3f * s, 1f * s), 1.8f * s, StrokeCap.Round)
+            }
+
+            // Clock outer shadow rim
+            drawCircle(Color(0x8C592808), radius = 76f * s, center = Offset(120f * s, 122f * s))
+
+            // Main clock face radial gradient
+            val center = Offset(120f * s, 118f * s)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.0f to Color(0xFFFFB85C),
+                        0.55f to Color(0xFFF08B27),
+                        1.0f to Color(0xFFC95E12)
+                    ),
+                    center = Offset(102f * s, 96f * s),
+                    radius = 104f * s
+                ),
+                radius = 74f * s,
+                center = center
+            )
+            drawCircle(ink, radius = 74f * s, center = center, style = Stroke(5.5f * s))
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x58FFE1A3), Color.Transparent),
+                    center = Offset(120f * s, 112f * s),
+                    radius = 66f * s
+                ),
+                radius = 66f * s,
+                center = center
+            )
+            drawCircle(Color(0x73FFE6B8), radius = 66f * s, center = center, style = Stroke(1.6f * s))
+
+            // 12 vintage clock hour ticks
+            for (i in 0 until 12) {
+                val angle = i * 30f
+                val isQuarter = i % 3 == 0
+                rotate(degrees = angle, pivot = center) {
+                    drawLine(
+                        color = if (isQuarter) cream else Color(0xFF3C1E0B),
+                        start = Offset(120f * s, (if (isQuarter) 54f else 58f) * s),
+                        end = Offset(120f * s, (if (isQuarter) 66f else 64f) * s),
+                        strokeWidth = (if (isQuarter) 3.4f else 2.2f) * s,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+
+            // Analog clock hands (hour, minute, cream second)
+            rotate(degrees = hourAngle, pivot = center) {
+                drawLine(ink.copy(alpha = 0.88f), center, Offset(120f * s, 82f * s), 5.5f * s, StrokeCap.Round)
+            }
+            rotate(degrees = minuteAngle, pivot = center) {
+                drawLine(ink.copy(alpha = 0.88f), center, Offset(120f * s, 68f * s), 3.8f * s, StrokeCap.Round)
+            }
+            rotate(degrees = secondAngle, pivot = center) {
+                drawLine(cream.copy(alpha = 0.9f), Offset(120f * s, 126f * s), Offset(120f * s, 62f * s), 1.8f * s, StrokeCap.Round)
+            }
+
+            // Eyebrows
+            leftBrow.reset()
+            leftBrow.moveTo(85f * s, 88f * s)
+            leftBrow.cubicTo(92f * s, 81f * s, 100f * s, 81f * s, 107f * s, 85f * s)
+            drawPath(leftBrow, ink, style = Stroke(3.2f * s, cap = StrokeCap.Round))
+
+            rightBrow.reset()
+            rightBrow.moveTo(133f * s, 85f * s)
+            rightBrow.cubicTo(140f * s, 81f * s, 148f * s, 81f * s, 155f * s, 88f * s)
+            drawPath(rightBrow, ink, style = Stroke(3.2f * s, cap = StrokeCap.Round))
+
+            // Cartoon oval eyes with blink and pie-cut pupils
+            val eyeScaleY = if (isBlinking) 0.12f else 1f
+            listOf(96f, 144f).forEach { ex ->
+                scale(scaleX = 1f, scaleY = eyeScaleY, pivot = Offset(ex * s, 108f * s)) {
+                    drawOval(
+                        color = Color(0xFFFFF7E6),
+                        topLeft = Offset((ex - 13.5f) * s, (108f - 17f) * s),
+                        size = Size(27f * s, 34f * s)
+                    )
+                    drawOval(
+                        color = ink,
+                        topLeft = Offset((ex - 13.5f) * s, (108f - 17f) * s),
+                        size = Size(27f * s, 34f * s),
+                        style = Stroke(3.4f * s)
+                    )
+                    drawOval(
+                        color = ink,
+                        topLeft = Offset((ex - 6.2f) * s, (109f - 8f) * s),
+                        size = Size(12.4f * s, 16f * s)
+                    )
+                    eyeHighlight.reset()
+                    eyeHighlight.moveTo(ex * s, 109f * s)
+                    eyeHighlight.lineTo((ex + 6f) * s, 104.5f * s)
+                    eyeHighlight.lineTo((ex + 6f) * s, 110.5f * s)
+                    eyeHighlight.close()
+                    drawPath(eyeHighlight, Color(0xFFFFF7E6))
+                }
+            }
+
+            // Cute eyelashes
+            drawLine(ink, Offset(85f * s, 96f * s), Offset(79f * s, 92f * s), 2.4f * s, StrokeCap.Round)
+            drawLine(ink, Offset(88f * s, 93f * s), Offset(84f * s, 88f * s), 2.4f * s, StrokeCap.Round)
+            drawLine(ink, Offset(155f * s, 96f * s), Offset(161f * s, 92f * s), 2.4f * s, StrokeCap.Round)
+            drawLine(ink, Offset(152f * s, 93f * s), Offset(156f * s, 88f * s), 2.4f * s, StrokeCap.Round)
+
+            // Center clock pin
+            drawCircle(ink, radius = 4.8f * s, center = center)
+            drawCircle(shoeCream, radius = 1.4f * s, center = Offset(118.8f * s, 116.8f * s))
+
+            // Cheek blushes
+            drawOval(Color(0x52C94E18), Offset(70f * s, 125.6f * s), Size(16f * s, 8.8f * s))
+            drawOval(Color(0x52C94E18), Offset(154f * s, 125.6f * s), Size(16f * s, 8.8f * s))
+
+            // Mouth
+            if (speaking) {
+                mouthPath.reset()
+                mouthPath.moveTo(96f * s, 138f * s)
+                mouthPath.cubicTo(112f * s, 143f * s, 128f * s, 143f * s, 144f * s, 138f * s)
+                mouthPath.cubicTo(140f * s, 162f * s, 100f * s, 162f * s, 96f * s, 138f * s)
+                mouthPath.close()
+                drawPath(mouthPath, Color(0xFF3A160B))
+                drawPath(mouthPath, ink, style = Stroke(3.2f * s, join = StrokeJoin.Round))
+
+                tonguePath.reset()
+                tonguePath.moveTo(107f * s, 155f * s)
+                tonguePath.cubicTo(116f * s, 149f * s, 124f * s, 149f * s, 133f * s, 155f * s)
+                tonguePath.cubicTo(124f * s, 161f * s, 116f * s, 161f * s, 107f * s, 155f * s)
+                tonguePath.close()
+                drawPath(tonguePath, Color(0xFFE86E38))
+            } else {
+                mouthPath.reset()
+                mouthPath.moveTo(94f * s, 139f * s)
+                mouthPath.cubicTo(108f * s, 157f * s, 132f * s, 157f * s, 146f * s, 139f * s)
+                drawPath(mouthPath, ink, style = Stroke(4.1f * s, cap = StrokeCap.Round))
+            }
+        }
+    }
+}

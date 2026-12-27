@@ -475,6 +475,9 @@ class MainActivity : ComponentActivity() {
                         drawerOpenState = false
                         recentPackagesState = prefs.recordLaunch(pkg)
                         repository.launchApp(pkg)
+                    },
+                    onRequestDefaultHome = {
+                        requestDefaultHomeRole()
                     }
                 )
             }

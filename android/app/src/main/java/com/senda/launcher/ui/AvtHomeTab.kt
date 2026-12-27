@@ -1,0 +1,587 @@
+package com.senda.launcher.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.senda.launcher.model.AppNotificationItem
+import com.senda.launcher.model.InstalledApp
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AvtHomeTab(
+    timeText: String,
+    dateLabel: String,
+    currentTimeMillis: Long,
+    showMissMinutes: Boolean,
+    monochromeIcons: Boolean,
+    missBubble: String?,
+    onMissClick: () -> Unit,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onOpenAppsTab: () -> Unit,
+    onOpenTimelineTab: () -> Unit,
+    homeGridApps: List<InstalledApp>,
+    dockApps: List<InstalledApp>,
+    notifCountByPkg: Map<String, Int>,
+    notifications: List<AppNotificationItem>,
+    branches: List<AvtBranch>,
+    onToggleBranch: (String) -> Unit,
+    onClockClick: () -> Unit,
+    onLaunchApp: (String) -> Unit,
+    onLongPressPin: (InstalledApp) -> Unit,
+    onOpenNotification: (AppNotificationItem) -> Unit,
+    onDismissNotification: (String) -> Unit,
+    loadIcon: (String) -> ImageBitmap?
+) {
+    val scrollState = rememberScrollState()
+    val pendingBranches = remember(branches) { branches.filter { !it.completed } }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 18.dp)
+            .padding(top = 12.dp, bottom = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        // Centered monospace date + huge clock
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClockClick)
+                .padding(top = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = dateLabel,
+                color = AvtColors.Gold,
+                fontSize = 13.sp,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.6.sp
+            )
+            Text(
+                text = timeText,
+                color = AvtColors.Cream,
+                fontSize = 62.sp,
+                lineHeight = 66.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = (-1.5).sp
+            )
+        }
+
+        // Full animated hero Miss Minutes
+        if (showMissMinutes) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                MissMinutesHero(
+                    currentTimeMillis = currentTimeMillis,
+                    size = 186.dp,
+                    speaking = missBubble != null,
+                    onClick = onMissClick
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = missBubble != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color(0xF01B140C))
+                            .border(1.dp, AvtColors.Amber.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = missBubble.orEmpty(),
+                            color = AvtColors.Cream,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+        } else {
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+
+        // Pill search bar with right "Cajón" button
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp, bottom = 18.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color(0xE018120B))
+                .border(1.dp, Color(0x47DAAF72), RoundedCornerShape(50))
+                .padding(start = 16.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AvtSearchIcon(tint = AvtColors.Gold, size = 17.dp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = "Buscar apps...",
+                        color = AvtColors.Placeholder,
+                        fontSize = 14.sp
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = AvtColors.Cream, fontSize = 14.sp),
+                    cursorBrush = SolidColor(AvtColors.AmberBright),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onOpenAppsTab() }),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(AvtColors.SurfaceChip)
+                    .clickable(onClick = onOpenAppsTab)
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "Cajón",
+                    color = AvtColors.AmberBright,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        // 4x2 Home Screen App Grid (real installed apps + notification badges)
+        val gridRows = remember(homeGridApps) { homeGridApps.take(8).chunked(4) }
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            gridRows.forEach { rowApps ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    rowApps.forEach { app ->
+                        AvtGridTile(
+                            app = app,
+                            badgeCount = notifCountByPkg[app.packageName] ?: 0,
+                            monochromeIcons = monochromeIcons,
+                            tileSize = 58.dp,
+                            loadIcon = loadIcon,
+                            onClick = { onLaunchApp(app.packageName) },
+                            onLongClick = { onLongPressPin(app) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(4 - rowApps.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        // Compact Sagrada Línea Widget Card
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xDB18120B))
+                .border(1.dp, Color(0x40E88528), RoundedCornerShape(10.dp))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenTimelineTab)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AvtBranchIcon(tint = AvtColors.AmberBright, size = 16.dp)
+                    Text(
+                        text = "Sagrada Línea",
+                        color = AvtColors.AmberBright,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${pendingBranches.size}",
+                        color = AvtColors.Gold,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    AvtArrowRightIcon(tint = AvtColors.Gold, size = 14.dp)
+                }
+            }
+
+            HorizontalDivider(color = Color(0x1FDAAF72))
+
+            AvtMiniTimelineStrand(
+                branches = pendingBranches,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onOpenTimelineTab)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+                    .height(34.dp)
+            )
+
+            if (pendingBranches.isNotEmpty()) {
+                pendingBranches.take(2).forEach { branch ->
+                    HorizontalDivider(color = Color(0x1ADAAF72))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = branch.time,
+                                color = AvtColors.AmberBright,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            Text(
+                                text = branch.title,
+                                color = AvtColors.Cream,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onToggleBranch(branch.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AvtCheckIcon(tint = AvtColors.Gold, size = 15.dp)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Compact live notifications (only shown when real notifications exist)
+        if (notifications.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xD618120B))
+                    .border(1.dp, AvtColors.Border, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                notifications.take(3).forEach { notif ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenNotification(notif) }
+                            .padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AvtBellIcon(tint = AvtColors.AmberBright, size = 14.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${notif.appLabel} · ${notif.title}",
+                                    color = AvtColors.Cream,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (notif.text.isNotBlank()) {
+                                    Text(
+                                        text = notif.text,
+                                        color = AvtColors.Muted,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = "×",
+                            color = AvtColors.Gold,
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable { onDismissNotification(notif.key) }
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Signature floating Android Dock
+        if (dockApps.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0xEB1B130B))
+                    .border(1.dp, Color(0x4DE88528), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                dockApps.take(4).forEach { app ->
+                    AvtSquircleIcon(
+                        packageName = app.packageName,
+                        fallbackInitial = app.label.take(1).uppercase(),
+                        monochromeIcons = monochromeIcons,
+                        size = 50.dp,
+                        badgeCount = notifCountByPkg[app.packageName] ?: 0,
+                        loadIcon = loadIcon,
+                        onClick = { onLaunchApp(app.packageName) },
+                        onLongClick = { onLongPressPin(app) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AvtGridTile(
+    app: InstalledApp,
+    badgeCount: Int,
+    monochromeIcons: Boolean,
+    tileSize: Dp,
+    loadIcon: (String) -> ImageBitmap?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        AvtSquircleIcon(
+            packageName = app.packageName,
+            fallbackInitial = app.label.take(1).uppercase(),
+            monochromeIcons = monochromeIcons,
+            size = tileSize,
+            badgeCount = badgeCount,
+            loadIcon = loadIcon,
+            onClick = onClick,
+            onLongClick = onLongClick
+        )
+        Text(
+            text = app.label,
+            color = AvtColors.Cream,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AvtSquircleIcon(
+    packageName: String,
+    fallbackInitial: String,
+    monochromeIcons: Boolean,
+    size: Dp,
+    badgeCount: Int,
+    loadIcon: (String) -> ImageBitmap?,
+    onClick: (() -> Unit)? = null,
+    onLongClick: () -> Unit = {}
+) {
+    val haptics = LocalHapticFeedback.current
+    val iconBitmap = remember(packageName) { loadIcon(packageName) }
+    val amberFilter = remember { avtAmberColorFilter() }
+
+    val clickModifier = if (onClick != null) {
+        Modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongClick()
+            }
+        )
+    } else {
+        Modifier
+    }
+
+    Box(modifier = Modifier.size(size)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(17.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xEE21180F), Color(0xF5140E09))
+                    )
+                )
+                .border(1.dp, Color(0x52E88528), RoundedCornerShape(17.dp))
+                .then(clickModifier),
+            contentAlignment = Alignment.Center
+        ) {
+            if (iconBitmap != null) {
+                Image(
+                    bitmap = iconBitmap,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    colorFilter = if (monochromeIcons) amberFilter else null,
+                    modifier = Modifier
+                        .size(size * 0.56f)
+                        .clip(RoundedCornerShape(8.dp))
+                )
+            } else {
+                Text(
+                    text = fallbackInitial,
+                    color = AvtColors.AmberBright,
+                    fontSize = (size.value * 0.34f).sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+
+        if (badgeCount > 0) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(AvtColors.Background)
+                    .border(1.dp, Color(0x73E88528), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 4.dp, vertical = 1.dp)
+            ) {
+                Text(
+                    text = if (badgeCount > 9) "9+" else "$badgeCount",
+                    color = AvtColors.AmberBright,
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AvtMiniTimelineStrand(
+    branches: List<AvtBranch>,
+    modifier: Modifier = Modifier
+) {
+    val wave = remember { Path() }
+    val branchPath = remember { Path() }
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val midY = h / 2f
+
+        wave.reset()
+        wave.moveTo(0f, midY)
+        wave.cubicTo(w * 0.22f, midY - 10f, w * 0.42f, midY + 10f, w * 0.62f, midY)
+        wave.cubicTo(w * 0.80f, midY - 9f, w * 0.90f, midY + 7f, w, midY)
+        drawPath(wave, Color(0x80C97423), style = Stroke(2f))
+        drawLine(AvtColors.Amber, Offset(0f, midY), Offset(w, midY), strokeWidth = 3f)
+
+        branches.forEach { b ->
+            val x = (b.position / 100f) * (w - 40f) + 12f
+            val y = if (b.offset > 0f) 5f else h - 5f
+            val color = if (b.priority == "alta") AvtColors.Alert else AvtColors.AmberBright
+            branchPath.reset()
+            branchPath.moveTo(x, midY)
+            branchPath.cubicTo(x + 12f, midY, x + 18f, y, x + 32f, y)
+            drawPath(branchPath, color, style = Stroke(2.2f, cap = StrokeCap.Round))
+            drawCircle(color, radius = 4.2f, center = Offset(x + 32f, y))
+        }
+    }
+}
