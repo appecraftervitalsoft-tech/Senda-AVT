@@ -36,6 +36,12 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Restaurar o guardar firma persistente
+        uses: actions/cache@v4
+        with:
+          path: android/app/debug.keystore
+          key: senda-avt-debug-keystore-v1
+
       - name: Preparar firma del APK
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
@@ -43,16 +49,18 @@ jobs:
           if [ -n "${SIGNING_KEYSTORE_BASE64:-}" ]; then
             echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > app/signing.jks
             echo "USE_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
-          elif [ ! -f app/debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore app/debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Senda AVT,O=Vitalsoft,C=ES"
+          else
+            if [ ! -f app/debug.keystore ]; then
+              keytool -genkeypair -v \
+                -keystore app/debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Senda AVT,O=Vitalsoft,C=ES"
+            fi
             mkdir -p ~/.android
             cp app/debug.keystore ~/.android/debug.keystore
           fi

@@ -622,26 +622,37 @@ fun LauncherScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            MissMinutesBadge(
+                                clockTickMillis = clockTickMillis,
+                                size = 40.dp,
+                                onClick = {
+                                    missQuoteIndex = (missQuoteIndex + 1) % missQuotes.size
+                                    pinFeedbackMessage = missQuotes[missQuoteIndex]
+                                }
+                            )
                             Box(
                                 modifier = Modifier
                                     .background(surfaceColor, RoundedCornerShape(10.dp))
-                                    .border(1.dp, mutedColor.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                                    .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                                     .clickable { onToggleDeskMode(true) }
                                     .padding(8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                DeskStationIcon(tint = fgColor, size = 18.dp)
+                                DeskStationIcon(tint = avtAmberBright, size = 18.dp)
                             }
                             Box(
                                 modifier = Modifier
                                     .background(surfaceColor, RoundedCornerShape(10.dp))
-                                    .border(1.dp, mutedColor.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                                    .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
                                     .clickable { onOpenSettings("main") }
                                     .padding(8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                SettingsGearIcon(tint = fgColor, size = 18.dp)
+                                SettingsGearIcon(tint = avtAmberBright, size = 18.dp)
                             }
                         }
                     }
@@ -2441,7 +2452,9 @@ private fun SacredTimelineDivider(
 ) {
     Canvas(modifier = modifier.height(18.dp)) {
         val w = size.width
-        val midY = size.height / 2f
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val midY = h / 2f
         val wave = Path().apply {
             moveTo(0f, midY)
             cubicTo(w * 0.22f, midY - 6f, w * 0.38f, midY + 6f, w * 0.55f, midY)
@@ -2465,7 +2478,9 @@ private fun MissMinutesBadge(
     onClick: () -> Unit
 ) {
     val cal = remember(clockTickMillis) {
-        java.util.Calendar.getInstance().apply { timeInMillis = clockTickMillis }
+        java.util.Calendar.getInstance().apply {
+            timeInMillis = if (clockTickMillis > 0L) clockTickMillis else System.currentTimeMillis()
+        }
     }
     val hour = cal.get(java.util.Calendar.HOUR)
     val minute = cal.get(java.util.Calendar.MINUTE)
@@ -2481,9 +2496,10 @@ private fun MissMinutesBadge(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = this.size.width
             val h = this.size.height
+            if (w <= 0f || h <= 0f) return@Canvas
             val cx = w / 2f
             val cy = h / 2f
-            val r = (w * 0.44f)
+            val r = (minOf(w, h) * 0.44f)
             val ink = Color(0xFF241509)
 
             drawCircle(color = Color(0xFFE88528).copy(alpha = 0.25f), radius = r * 1.18f, center = Offset(cx, cy))
