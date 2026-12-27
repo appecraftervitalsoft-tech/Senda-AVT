@@ -43,13 +43,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.senda.launcher.model.AppCategory
+import com.senda.launcher.model.CustomAppCard
 import com.senda.launcher.model.InstalledApp
+
+private enum class AvtAppsViewMode(val label: String) {
+    GRID("Cuadrícula"),
+    LIST("Lista"),
+    CARDS("Tarjetas")
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AvtAppsTab(
     apps: List<InstalledApp>,
+    customCards: List<CustomAppCard>,
+    onUpdateCustomCards: (List<CustomAppCard>) -> Unit,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     monochromeIcons: Boolean,
@@ -59,7 +67,7 @@ fun AvtAppsTab(
     loadIcon: (String) -> ImageBitmap?
 ) {
     var selectedFilter by remember { mutableStateOf("Todas") }
-    var isGridView by remember { mutableStateOf(true) }
+    var viewMode by remember { mutableStateOf(AvtAppsViewMode.GRID) }
     val haptics = LocalHapticFeedback.current
 
     val filters = remember(apps) {
@@ -89,76 +97,87 @@ fun AvtAppsTab(
             .padding(horizontal = 16.dp)
             .padding(top = 14.dp)
     ) {
-        // Search + Grid/List Toggle Row
+        // Mode switcher: Cuadrícula | Lista | Tarjetas
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xE618120B))
+                .border(1.dp, AvtColors.Border, RoundedCornerShape(8.dp))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xE618120B))
-                    .border(1.dp, AvtColors.Border, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AvtSearchIcon(tint = AvtColors.Gold, size = 16.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(modifier = Modifier.weight(1f)) {
-                    if (searchQuery.isEmpty()) {
-                        Text(text = "Buscar apps...", color = AvtColors.Placeholder, fontSize = 14.sp)
-                    }
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        singleLine = true,
-                        textStyle = TextStyle(color = AvtColors.Cream, fontSize = 14.sp),
-                        cursorBrush = SolidColor(AvtColors.AmberBright),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (searchQuery.isNotEmpty()) {
+            AvtAppsViewMode.entries.forEach { mode ->
+                val active = viewMode == mode
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (active) AvtColors.Amber else Color.Transparent)
+                        .clickable { viewMode = mode }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     Text(
-                        text = "×",
-                        color = AvtColors.Gold,
-                        fontSize = 18.sp,
-                        modifier = Modifier.clickable { onSearchQueryChange("") }
+                        text = mode.label,
+                        color = if (active) AvtColors.Background else AvtColors.Muted,
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                     )
                 }
             }
+        }
 
-            Row(
-                modifier = Modifier
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AvtColors.Surface)
-                    .border(1.dp, AvtColors.Border, RoundedCornerShape(8.dp))
-                    .padding(3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isGridView) AvtColors.Amber else Color.Transparent)
-                        .clickable { isGridView = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AvtGridIcon(tint = if (isGridView) AvtColors.Background else AvtColors.Muted, size = 16.dp)
+        if (viewMode == AvtAppsViewMode.CARDS) {
+            AvtCardsSection(
+                apps = apps,
+                customCards = customCards,
+                monochromeIcons = monochromeIcons,
+                notifCountByPkg = notifCountByPkg,
+                onUpdateCustomCards = onUpdateCustomCards,
+                onLaunchApp = onLaunchApp,
+                onLongPressPin = onLongPressPin,
+                loadIcon = loadIcon,
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            )
+            return@Column
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Search Row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xE618120B))
+                .border(1.dp, AvtColors.Border, RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AvtSearchIcon(tint = AvtColors.Gold, size = 16.dp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (searchQuery.isEmpty()) {
+                    Text(text = "Buscar apps...", color = AvtColors.Placeholder, fontSize = 14.sp)
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (!isGridView) AvtColors.Amber else Color.Transparent)
-                        .clickable { isGridView = false },
-                    contentAlignment = Alignment.Center
-                ) {
-                    AvtListIcon(tint = if (!isGridView) AvtColors.Background else AvtColors.Muted, size = 16.dp)
-                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = AvtColors.Cream, fontSize = 14.sp),
+                    cursorBrush = SolidColor(AvtColors.AmberBright),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (searchQuery.isNotEmpty()) {
+                Text(
+                    text = "×",
+                    color = AvtColors.Gold,
+                    fontSize = 18.sp,
+                    modifier = Modifier.clickable { onSearchQueryChange("") }
+                )
             }
         }
 
@@ -167,7 +186,7 @@ fun AvtAppsTab(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(top = 12.dp, bottom = 8.dp),
+                .padding(top = 10.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             filters.forEach { label ->
@@ -220,7 +239,7 @@ fun AvtAppsTab(
                     }
                 }
             }
-        } else if (isGridView) {
+        } else if (viewMode == AvtAppsViewMode.GRID) {
             val rows = remember(filtered) { filtered.chunked(4) }
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -288,8 +307,7 @@ fun AvtAppsTab(
                                 size = 40.dp,
                                 badgeCount = notifCountByPkg[app.packageName] ?: 0,
                                 loadIcon = loadIcon,
-                                onClick = { onLaunchApp(app.packageName) },
-                                onLongClick = { onLongPressPin(app) }
+                                onClick = null
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

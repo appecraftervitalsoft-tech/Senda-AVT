@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowUpRight,
+  Check,
+  Layers,
   LayoutGrid,
   List,
   Pencil,
@@ -10,28 +12,31 @@ import {
   Trash2,
 } from 'lucide-react';
 import { APP_CATEGORIES } from '../data/defaults';
-import type { AppCategory, LauncherApp } from '../types';
+import type { AppCard, AppCategory, LauncherApp } from '../types';
 import { AppIcon } from './AppIcon';
 
 type FilterOption = 'Todas' | 'Favoritas' | AppCategory;
 
 interface LauncherGridProps {
   apps: LauncherApp[];
-  viewMode: 'grid' | 'list';
+  cards: AppCard[];
+  viewMode: 'grid' | 'list' | 'cards';
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  onViewModeChange: (mode: 'grid' | 'list') => void;
+  onViewModeChange: (mode: 'grid' | 'list' | 'cards') => void;
   onLaunch: (app: LauncherApp) => void;
   onToggleFavorite: (id: string) => void;
   onEdit: (app: LauncherApp) => void;
   onDelete: (id: string) => void;
   onAddNew: () => void;
+  onUpdateCards: (cards: AppCard[]) => void;
 }
 
 const FILTER_OPTIONS: FilterOption[] = ['Todas', 'Favoritas', ...APP_CATEGORIES];
 
 export function LauncherGrid({
   apps,
+  cards,
   viewMode,
   searchQuery,
   onSearchChange,
@@ -41,9 +46,14 @@ export function LauncherGrid({
   onEdit,
   onDelete,
   onAddNew,
+  onUpdateCards,
 }: LauncherGridProps) {
   const [activeFilter, setActiveFilter] = useState<FilterOption>('Todas');
   const [editingMode, setEditingMode] = useState(false);
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [cardTitleDraft, setCardTitleDraft] = useState('');
+  const [cardAppIdsDraft, setCardAppIdsDraft] = useState<string[]>([]);
+  const [cardPickerQuery, setCardPickerQuery] = useState('');
 
   const filteredApps = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -123,48 +133,299 @@ export function LauncherGrid({
             >
               <List className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => onViewModeChange('cards')}
+              aria-label="Tarjetas"
+              title="Tarjetas"
+              className={`flex h-9 items-center gap-1 rounded-sm px-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                viewMode === 'cards'
+                  ? 'bg-[#E88528] text-[#120D08]'
+                  : 'text-[#BFA075] hover:text-[#F5DFBC]'
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>Tarjetas</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={onAddNew}
-            aria-label="Nueva app"
-            className="inline-flex h-10 items-center gap-1.5 rounded-sm bg-[#E88528] px-3.5 text-xs font-semibold text-[#120D08] transition-colors hover:bg-[#F4A340] whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Nueva
-          </button>
+          {viewMode === 'cards' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCardId('new');
+                setCardTitleDraft('');
+                setCardAppIdsDraft([]);
+                setCardPickerQuery('');
+              }}
+              aria-label="Nueva tarjeta"
+              className="inline-flex h-10 items-center gap-1.5 rounded-sm bg-[#E88528] px-3.5 text-xs font-semibold text-[#120D08] transition-colors hover:bg-[#F4A340] whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              Tarjeta
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onAddNew}
+              aria-label="Nueva app"
+              className="inline-flex h-10 items-center gap-1.5 rounded-sm bg-[#E88528] px-3.5 text-xs font-semibold text-[#120D08] transition-colors hover:bg-[#F4A340] whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              Nueva
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Category tabs */}
-      <div
-        role="tablist"
-        className="flex gap-1 overflow-x-auto border-b border-[#DAAF72]/15 pb-2"
-      >
-        {FILTER_OPTIONS.map((filter) => {
-          const active = activeFilter === filter;
-          return (
-            <button
-              key={filter}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveFilter(filter)}
-              className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-[#2A1F14] text-[#F4A340] border-b-2 border-[#E88528]'
-                  : 'text-[#BFA075] hover:bg-[#1E160E] hover:text-[#F5DFBC]'
-              }`}
-            >
-              {filter}
-            </button>
-          );
-        })}
-      </div>
+      {viewMode !== 'cards' && (
+        <div
+          role="tablist"
+          className="flex gap-1 overflow-x-auto border-b border-[#DAAF72]/15 pb-2"
+        >
+          {FILTER_OPTIONS.map((filter) => {
+            const active = activeFilter === filter;
+            return (
+              <button
+                key={filter}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveFilter(filter)}
+                className={`rounded-sm px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#2A1F14] text-[#F4A340] border-b-2 border-[#E88528]'
+                    : 'text-[#BFA075] hover:bg-[#1E160E] hover:text-[#F5DFBC]'
+                }`}
+              >
+                {filter}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {/* App Drawer Grid */}
-      {filteredApps.length === 0 ? (
+      {/* App Drawer Content */}
+      {viewMode === 'cards' ? (
+        editingCardId !== null ? (
+          <div className="space-y-4 rounded-md border border-[#E88528]/30 bg-[#18120B]/92 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold text-[#F4A340]">
+                {editingCardId === 'new' ? 'Nueva tarjeta' : 'Editar tarjeta'}
+              </h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCardId(null);
+                    setCardPickerQuery('');
+                  }}
+                  className="rounded-sm border border-[#DAAF72]/25 px-3 py-1.5 text-xs text-[#BFA075] hover:text-[#F5DFBC]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const cleanTitle = cardTitleDraft.trim() || `Tarjeta ${cards.length + 1}`;
+                    const nextCards =
+                      editingCardId === 'new'
+                        ? [
+                            ...cards,
+                            {
+                              id: `card-${Date.now()}`,
+                              title: cleanTitle,
+                              appIds: cardAppIdsDraft,
+                            },
+                          ]
+                        : cards.map((c) =>
+                            c.id === editingCardId
+                              ? { ...c, title: cleanTitle, appIds: cardAppIdsDraft }
+                              : c
+                          );
+                    onUpdateCards(nextCards);
+                    setEditingCardId(null);
+                    setCardPickerQuery('');
+                  }}
+                  className="rounded-sm bg-[#E88528] px-3.5 py-1.5 text-xs font-semibold text-[#120D08] hover:bg-[#F4A340]"
+                >
+                  Guardar
+                </button>
+              </div>
+            </div>
+
+            <input
+              type="text"
+              value={cardTitleDraft}
+              onChange={(e) => setCardTitleDraft(e.target.value)}
+              placeholder="Nombre (ej. Trabajo, Banco, Viajes)"
+              className="h-10 w-full rounded-sm border border-[#E88528]/35 bg-[#120D08] px-3 text-sm text-[#F5DFBC] placeholder:text-[#8E7350] focus:border-[#E88528] focus:outline-none"
+            />
+
+            {editingCardId === 'new' ? (
+              <div className="flex flex-wrap gap-1.5">
+                {['Trabajo', 'Finanzas', 'Día a día', 'Viajes'].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCardTitleDraft(preset)}
+                    className={`rounded-sm border px-2.5 py-1 text-xs ${
+                      cardTitleDraft === preset
+                        ? 'border-[#E88528] bg-[#2A1F14] text-[#F4A340]'
+                        : 'border-[#DAAF72]/20 text-[#BFA075]'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateCards(cards.filter((c) => c.id !== editingCardId));
+                    setEditingCardId(null);
+                    setCardPickerQuery('');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-[#FF9E88] hover:bg-[#D95335]/15"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Eliminar
+                </button>
+              </div>
+            )}
+
+            <input
+              type="search"
+              value={cardPickerQuery}
+              onChange={(e) => setCardPickerQuery(e.target.value)}
+              placeholder="Buscar app para añadir..."
+              className="h-9 w-full rounded-sm border border-[#DAAF72]/20 bg-[#120D08] px-3 text-xs text-[#F5DFBC] placeholder:text-[#8E7350] focus:border-[#E88528] focus:outline-none"
+            />
+
+            <div className="max-h-72 divide-y divide-[#DAAF72]/10 overflow-y-auto rounded-sm border border-[#DAAF72]/15">
+              {apps
+                .filter((a) => {
+                  const q = cardPickerQuery.trim().toLowerCase();
+                  return !q || a.name.toLowerCase().includes(q) || a.category.toLowerCase().includes(q);
+                })
+                .sort((a, b) => {
+                  const sa = cardAppIdsDraft.includes(a.id) ? 1 : 0;
+                  const sb = cardAppIdsDraft.includes(b.id) ? 1 : 0;
+                  return sb - sa || a.name.localeCompare(b.name, 'es');
+                })
+                .map((app) => {
+                  const selected = cardAppIdsDraft.includes(app.id);
+                  return (
+                    <button
+                      key={app.id}
+                      type="button"
+                      onClick={() =>
+                        setCardAppIdsDraft((prev) =>
+                          selected ? prev.filter((id) => id !== app.id) : [...prev, app.id]
+                        )
+                      }
+                      className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
+                        selected ? 'bg-[#241A10]' : 'hover:bg-[#1E160E]'
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="avt-icon-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[#E88528]/30 text-[#F4A340]">
+                          <AppIcon icon={app.icon} className="h-4 w-4" />
+                        </span>
+                        <span className="truncate text-sm text-[#F5DFBC]">{app.name}</span>
+                      </div>
+                      <span
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-sm border ${
+                          selected
+                            ? 'border-[#E88528] bg-[#E88528] text-[#120D08]'
+                            : 'border-[#DAAF72]/30'
+                        }`}
+                      >
+                        {selected && <Check className="h-3.5 w-3.5" />}
+                      </span>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ) : cards.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-md border border-[#E88528]/25 bg-[#18120B]/80 px-6 py-12 text-center">
+            <p className="font-display text-xl text-[#F5DFBC]">Sin tarjetas aún</p>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingCardId('new');
+                setCardTitleDraft('');
+                setCardAppIdsDraft([]);
+                setCardPickerQuery('');
+              }}
+              className="rounded-sm bg-[#E88528] px-4 py-2 text-xs font-semibold text-[#120D08] hover:bg-[#F4A340]"
+            >
+              Crear tarjeta
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {cards.map((card) => {
+              const cardApps = card.appIds
+                .map((id) => apps.find((a) => a.id === id))
+                .filter((a): a is LauncherApp => Boolean(a));
+              return (
+                <div
+                  key={card.id}
+                  className="rounded-md border border-[#E88528]/28 bg-[#18120B]/88 p-4"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#DAAF72]/12 pb-2">
+                    <div>
+                      <h3 className="font-display text-lg font-semibold text-[#F4A340]">
+                        {card.title}
+                      </h3>
+                      <p className="font-mono text-[11px] text-[#C9A25E]">
+                        {cardApps.length} {cardApps.length === 1 ? 'app' : 'apps'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCardId(card.id);
+                        setCardTitleDraft(card.title);
+                        setCardAppIdsDraft(card.appIds);
+                        setCardPickerQuery('');
+                      }}
+                      className="rounded-sm border border-[#DAAF72]/25 bg-[#2A1F14] px-2.5 py-1 text-xs text-[#F5DFBC] hover:border-[#E88528]"
+                    >
+                      Editar
+                    </button>
+                  </div>
+                  {cardApps.length === 0 ? (
+                    <p className="py-3 text-center text-xs text-[#A6875D]">Sin apps</p>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-3 sm:grid-cols-6">
+                      {cardApps.map((app) => (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onClick={() => onLaunch(app)}
+                          className="group flex flex-col items-center gap-1.5"
+                        >
+                          <span className="avt-icon-tile flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#E88528]/30 text-[#F4A340] group-hover:border-[#F4A340]">
+                            <AppIcon icon={app.icon} className="h-5 w-5" />
+                          </span>
+                          <span className="max-w-full truncate text-[11px] text-[#F5DFBC]">
+                            {app.name}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )
+      ) : filteredApps.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-sm border border-[#DAAF72]/15 bg-[#18120B]/70 px-6 py-12 text-center">
           <p className="font-display text-xl text-[#F5DFBC]">Sin resultados</p>
           <button

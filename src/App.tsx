@@ -24,6 +24,7 @@ import {
   getInitialState,
   getTimeGreeting,
   MISS_MINUTES_QUOTES,
+  sortBranchesByTime,
   WALLPAPER_OPTIONS,
 } from './data/defaults';
 import type {
@@ -55,7 +56,10 @@ function loadSavedState(): AppState {
     const fallback = getInitialState();
     return {
       apps: Array.isArray(parsed.apps) ? parsed.apps : fallback.apps,
-      branches: Array.isArray(parsed.branches) ? parsed.branches : fallback.branches,
+      cards: Array.isArray(parsed.cards) ? parsed.cards : fallback.cards,
+      branches: Array.isArray(parsed.branches)
+        ? sortBranchesByTime(parsed.branches)
+        : fallback.branches,
       notes: Array.isArray(parsed.notes) ? parsed.notes : fallback.notes,
       focusStats: parsed.focusStats ?? fallback.focusStats,
       settings: { ...fallback.settings, ...(parsed.settings ?? {}) },
@@ -180,7 +184,11 @@ export default function App() {
             }));
           }
           showToast(isFocus ? `+${selectedPreset.minutes} min` : 'Pausa lista');
-          flashMissReaction('happy', isFocus ? '¡Bloque completado!' : '¡De vuelta!', 4200);
+          flashMissReaction(
+            'happy',
+            isFocus ? 'Por fin algo productivo. ¡Sigue así!' : 'Se acabó el descanso. Vuelve.',
+            4200
+          );
           return 0;
         }
         return prev - 1;
@@ -328,20 +336,16 @@ export default function App() {
     data: Omit<TimelineBranch, 'id' | 'completed' | 'position' | 'offset'>
   ) => {
     playRelayClick(state.settings.soundEnabled);
-    const [hStr, mStr] = data.time.split(':');
-    const hourValue = Number(hStr || 12) + Number(mStr || 0) / 60;
-    const clampedPos = Math.min(86, Math.max(14, Math.round(((hourValue - 6) / 16) * 72 + 14)));
-    const offsetSign = state.branches.length % 2 === 0 ? 1 : -1;
     const newBranch: TimelineBranch = {
       ...data,
       id: `br-${Date.now()}`,
       completed: false,
-      position: clampedPos,
-      offset: offsetSign * (data.priority === 'alta' ? 0.92 : 0.72),
+      position: 50,
+      offset: 0.8,
     };
     setState((current) => ({
       ...current,
-      branches: [...current.branches, newBranch],
+      branches: sortBranchesByTime([...current.branches, newBranch]),
     }));
   };
 
@@ -416,7 +420,7 @@ export default function App() {
     [state.apps]
   );
   const pendingBranches = useMemo(
-    () => state.branches.filter((b) => !b.completed),
+    () => sortBranchesByTime(state.branches).filter((b) => !b.completed),
     [state.branches]
   );
 
@@ -630,7 +634,7 @@ export default function App() {
 
             {/* Compact Live Timeline Widget */}
             <section
-              aria-label="Widget Sagrada Línea"
+              aria-label="Widget Divergencias Temporales"
               className="overflow-hidden rounded-md border border-[#E88528]/25 bg-[#18120B]/86 backdrop-blur-md"
             >
               <div className="flex items-center justify-between border-b border-[#DAAF72]/12 px-4 py-2.5 sm:px-5">
@@ -640,7 +644,7 @@ export default function App() {
                   className="inline-flex items-center gap-2 font-display text-lg font-semibold tracking-wide text-[#F4A340] hover:text-[#FFD08A]"
                 >
                   <GitBranch className="h-4 w-4" aria-hidden="true" />
-                  Sagrada Línea
+                  Divergencias Temporales
                 </button>
                 <button
                   type="button"
@@ -739,6 +743,7 @@ export default function App() {
           <div className="animate-panel-reveal">
             <LauncherGrid
               apps={state.apps}
+              cards={state.cards}
               viewMode={state.settings.viewMode}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
@@ -754,6 +759,9 @@ export default function App() {
                 setEditingApp(null);
                 setIsModalOpen(true);
               }}
+              onUpdateCards={(cards) =>
+                setState((current) => ({ ...current, cards }))
+              }
             />
           </div>
         )}

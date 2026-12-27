@@ -53,6 +53,7 @@ fun AvtTimelineTab(
     var titleDraft by remember { mutableStateOf("") }
     var timeDraft by remember { mutableStateOf("14:00") }
     var priorityDraft by remember { mutableStateOf("media") }
+    val sortedBranches = remember(branches) { sortBranchesByTime(branches) }
     val scroll = rememberScrollState()
 
     Column(
@@ -64,11 +65,11 @@ fun AvtTimelineTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text(
-            text = "Sagrada Línea",
+            text = "Divergencias Temporales",
             color = AvtColors.AmberBright,
-            fontSize = 24.sp,
+            fontSize = 23.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp
+            letterSpacing = 0.4.sp
         )
 
         // Glowing interactive canvas
@@ -104,7 +105,7 @@ fun AvtTimelineTab(
                 drawLine(Color(0x40E88528), Offset(0f, midY), Offset(w, midY), 10f)
                 drawLine(AvtColors.AmberBright, Offset(0f, midY), Offset(w, midY), 3.2f)
 
-                branches.forEach { b ->
+                sortedBranches.forEach { b ->
                     val x = (b.position / 100f) * (w - 48f) + 12f
                     val y = midY + (b.offset * (h * 0.36f))
                     val c = when {
@@ -117,6 +118,21 @@ fun AvtTimelineTab(
                     branchPath.cubicTo(x + 14f, midY, x + 20f, y, x + 36f, y)
                     drawPath(branchPath, c, style = Stroke(2.6f, cap = StrokeCap.Round))
                     drawCircle(c, radius = if (b.completed) 4f else 5.8f, center = Offset(x + 36f, y))
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.BottomCenter),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                listOf("06:00", "10:00", "14:00", "18:00", "22:00").forEach { hr ->
+                    Text(
+                        text = hr,
+                        color = AvtColors.Muted.copy(alpha = 0.7f),
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
             }
         }
@@ -236,15 +252,15 @@ fun AvtTimelineTab(
                 .background(Color(0xE018120B))
                 .border(1.dp, AvtColors.Border, RoundedCornerShape(10.dp))
         ) {
-            if (branches.isEmpty()) {
+            if (sortedBranches.isEmpty()) {
                 Text(
-                    text = "Sin ramas pendientes",
+                    text = "Sin divergencias pendientes",
                     color = AvtColors.Muted,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(16.dp)
                 )
             } else {
-                branches.forEachIndexed { idx, branch ->
+                sortedBranches.forEachIndexed { idx, branch ->
                     if (idx > 0) HorizontalDivider(color = Color(0x1FDAAF72))
                     Row(
                         modifier = Modifier

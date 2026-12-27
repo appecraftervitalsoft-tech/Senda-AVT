@@ -137,7 +137,7 @@ fun LauncherScreen(
                 avtState = next
                 AvtStore.save(context, next)
                 toastMessage = "+$focusMinutes min"
-                missBubble = "¡Bloque completado!"
+                missBubble = "Por fin algo productivo. ¡Sigue así!"
             } else {
                 secondsLeft -= 1
             }
@@ -312,6 +312,10 @@ fun LauncherScreen(
 
                         AvtTab.APPS -> AvtAppsTab(
                             apps = apps,
+                            customCards = settings.customCards,
+                            onUpdateCustomCards = { nextCards ->
+                                onUpdateSettings(settings.copy(customCards = nextCards))
+                            },
                             searchQuery = searchQuery,
                             onSearchQueryChange = { searchQuery = it },
                             monochromeIcons = avtState.monochromeIcons,
@@ -326,28 +330,34 @@ fun LauncherScreen(
                             onToggleBranch = { id ->
                                 updateAvt(
                                     avtState.copy(
-                                        branches = avtState.branches.map {
-                                            if (it.id == id) it.copy(completed = !it.completed) else it
-                                        }
+                                        branches = sortBranchesByTime(
+                                            avtState.branches.map {
+                                                if (it.id == id) it.copy(completed = !it.completed) else it
+                                            }
+                                        )
                                     )
                                 )
                             },
                             onAddBranch = { title, time, priority ->
-                                val pos = ((avtState.branches.size * 23 + 22) % 72) + 14
-                                val off = if (avtState.branches.size % 2 == 0) 0.88f else -0.82f
                                 val newBranch = AvtBranch(
                                     id = "br_${System.currentTimeMillis()}",
                                     title = title,
-                                    time = time,
+                                    time = normalizeTimeString(time),
                                     priority = priority,
-                                    completed = false,
-                                    position = pos,
-                                    offset = off
+                                    completed = false
                                 )
-                                updateAvt(avtState.copy(branches = avtState.branches + newBranch))
+                                updateAvt(
+                                    avtState.copy(
+                                        branches = sortBranchesByTime(avtState.branches + newBranch)
+                                    )
+                                )
                             },
                             onDeleteBranch = { id ->
-                                updateAvt(avtState.copy(branches = avtState.branches.filterNot { it.id == id }))
+                                updateAvt(
+                                    avtState.copy(
+                                        branches = sortBranchesByTime(avtState.branches.filterNot { it.id == id })
+                                    )
+                                )
                             }
                         )
 

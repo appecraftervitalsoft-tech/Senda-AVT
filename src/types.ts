@@ -73,6 +73,12 @@ export interface FocusStats {
   lastDate: string;
 }
 
+export interface AppCard {
+  id: string;
+  title: string;
+  appIds: string[];
+}
+
 export interface TerminalSettings {
   crtEffect: boolean;
   wallpaperChoice: WallpaperChoice;
@@ -81,13 +87,14 @@ export interface TerminalSettings {
   showSeconds: boolean;
   soundEnabled: boolean;
   showMissMinutes: boolean;
-  viewMode: 'grid' | 'list';
+  viewMode: 'grid' | 'list' | 'cards';
 }
 
 export type MissMood = 'idle' | 'happy' | 'speaking' | 'focused' | 'alert';
 
 export interface AppState {
   apps: LauncherApp[];
+  cards: AppCard[];
   branches: TimelineBranch[];
   notes: QuickNote[];
   focusStats: FocusStats;

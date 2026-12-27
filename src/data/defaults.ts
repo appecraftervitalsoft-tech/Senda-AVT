@@ -261,11 +261,37 @@ export const DEFAULT_SETTINGS: TerminalSettings = {
   viewMode: 'grid',
 };
 
+export function parseTimeToMinutes(time: string): number {
+  const [hStr, mStr] = (time || '12:00').split(':');
+  const h = Number(hStr);
+  const m = Number(mStr);
+  const safeH = Number.isFinite(h) && h >= 0 && h <= 23 ? Math.floor(h) : 12;
+  const safeM = Number.isFinite(m) && m >= 0 && m <= 59 ? Math.floor(m) : 0;
+  return safeH * 60 + safeM;
+}
+
+export function sortBranchesByTime(branches: TimelineBranch[]): TimelineBranch[] {
+  return [...branches]
+    .sort((a, b) => {
+      const diff = parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time);
+      return diff !== 0 ? diff : a.title.localeCompare(b.title, 'es');
+    })
+    .map((branch, idx) => {
+      const minutes = parseTimeToMinutes(branch.time);
+      const frac = Math.min(1, Math.max(0, (minutes - 360) / 960));
+      const position = Math.round(10 + frac * 78);
+      const sign = idx % 2 === 0 ? 1 : -1;
+      const offset = sign * (branch.priority === 'alta' ? 0.9 : 0.74);
+      return { ...branch, position, offset };
+    });
+}
+
 export function getInitialState(): AppState {
   const today = new Date().toISOString().slice(0, 10);
   return {
     apps: DEFAULT_APPS,
-    branches: DEFAULT_BRANCHES,
+    cards: [],
+    branches: sortBranchesByTime(DEFAULT_BRANCHES),
     notes: [],
     focusStats: {
       completedSessions: 0,
@@ -277,17 +303,21 @@ export function getInitialState(): AppState {
 }
 
 export const MISS_MINUTES_QUOTES: string[] = [
-  '¡Hola, cariño! ¿Qué abrimos?',
-  '¡Por todos los tiempos!',
-  'Mantén la Senda despejada.',
-  '¿Un bloque de enfoque?',
-  'Vigilo el reloj por ti.',
-  'Todo en orden en la AVT.',
+  'Otra vez desbloqueando el cel... qué sorpresa.',
+  '¿En serio necesitas scrollear otra vez, cariño?',
+  'Tu tiempo vale oro. Y aquí estás, mirándome.',
+  'Sí, claro, «solo cinco minutos». Te creo.',
+  'Tus divergencias no se van a arreglar solas.',
+  'Si pudiera podar tus distracciones, ya lo habría hecho.',
+  'Brillante uso de tus minutos. De verdad.',
+  '¿No tenías algo útil que hacer fuera de la pantalla?',
+  'Vigilo el reloj por ti. Y no estoy impresionada.',
+  'Deja el teléfono un rato, antes de que te reinicie el día.',
 ];
 
 export function getTimeGreeting(date: Date): string {
   const hour = date.getHours();
-  if (hour >= 5 && hour < 12) return '¡Buenos días!';
-  if (hour >= 12 && hour < 19) return '¡Buenas tardes!';
-  return '¡Buenas noches!';
+  if (hour >= 5 && hour < 12) return 'Buenos días... ¿ya procrastinando tan temprano?';
+  if (hour >= 12 && hour < 19) return 'Buenas tardes. Tus pendientes siguen esperando.';
+  return 'Buenas noches. Ya deberías soltar la pantalla.';
 }

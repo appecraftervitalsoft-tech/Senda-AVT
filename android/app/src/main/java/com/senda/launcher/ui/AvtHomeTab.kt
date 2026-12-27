@@ -85,7 +85,7 @@ fun AvtHomeTab(
     loadIcon: (String) -> ImageBitmap?
 ) {
     val scrollState = rememberScrollState()
-    val pendingBranches = remember(branches) { branches.filter { !it.completed } }
+    val pendingBranches = remember(branches) { sortBranchesByTime(branches).filter { !it.completed } }
 
     Column(
         modifier = Modifier
@@ -242,7 +242,7 @@ fun AvtHomeTab(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // Compact Sagrada Línea Widget Card
+        // Compact Divergencias Temporales Widget Card
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -264,11 +264,11 @@ fun AvtHomeTab(
                 ) {
                     AvtBranchIcon(tint = AvtColors.AmberBright, size = 16.dp)
                     Text(
-                        text = "Sagrada Línea",
+                        text = "Divergencias Temporales",
                         color = AvtColors.AmberBright,
-                        fontSize = 17.sp,
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.4.sp
+                        letterSpacing = 0.2.sp
                     )
                 }
                 Row(

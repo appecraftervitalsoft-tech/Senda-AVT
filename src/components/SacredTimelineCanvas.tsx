@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { sortBranchesByTime } from '../data/defaults';
 import type { BranchPriority, TimelineBranch } from '../types';
 
 interface SacredTimelineCanvasProps {
@@ -20,9 +21,10 @@ export function SacredTimelineCanvas({
   const [time, setTime] = useState('15:00');
   const [priority, setPriority] = useState<BranchPriority>('normal');
 
-  const selectedBranch = branches.find((b) => b.id === selectedId) ?? branches[0] ?? null;
-  const completedCount = branches.filter((b) => b.completed).length;
-  const pendingCount = branches.length - completedCount;
+  const sortedBranches = useMemo(() => sortBranchesByTime(branches), [branches]);
+  const selectedBranch = sortedBranches.find((b) => b.id === selectedId) ?? sortedBranches[0] ?? null;
+  const completedCount = sortedBranches.filter((b) => b.completed).length;
+  const pendingCount = sortedBranches.length - completedCount;
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -39,11 +41,11 @@ export function SacredTimelineCanvas({
   };
 
   return (
-    <section aria-label="Sagrada Línea Temporal" className="space-y-6">
+    <section aria-label="Divergencias Temporales" className="space-y-6">
       {/* Compact Header Metrics */}
       <div className="flex flex-wrap items-baseline justify-between gap-4 border-b border-[#DAAF72]/15 pb-3">
         <h1 className="font-display text-3xl font-semibold tracking-wide text-[#F5DFBC]">
-          Sagrada Línea
+          Divergencias Temporales
         </h1>
         <div className="flex items-center gap-5 font-mono text-xs sm:text-sm">
           <span className="text-[#F4A340]">{pendingCount} activas</span>
@@ -58,7 +60,7 @@ export function SacredTimelineCanvas({
             viewBox="0 0 960 250"
             className="h-auto w-full select-none"
             role="img"
-            aria-label="Sagrada Línea Temporal"
+            aria-label="Divergencias Temporales"
           >
             <defs>
               <filter id="amberGlow" x="-20%" y="-40%" width="140%" height="180%">
@@ -118,7 +120,7 @@ export function SacredTimelineCanvas({
               filter="url(#amberGlow)"
             />
 
-            {branches.map((branch) => {
+            {sortedBranches.map((branch) => {
               const startX = (branch.position / 100) * 860 + 40;
               const endX = startX + 86;
               const branchY = branch.completed ? 125 : 125 - branch.offset * 68;
@@ -273,7 +275,7 @@ export function SacredTimelineCanvas({
 
       {/* Clean Task Rows */}
       <div className="divide-y divide-[#DAAF72]/12 rounded-sm border border-[#DAAF72]/18 bg-[#18120B]/92">
-        {branches.map((branch) => {
+        {sortedBranches.map((branch) => {
           const isSelected = selectedBranch?.id === branch.id;
           return (
             <div

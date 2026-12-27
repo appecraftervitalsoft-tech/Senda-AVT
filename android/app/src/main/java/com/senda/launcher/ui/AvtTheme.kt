@@ -78,10 +78,50 @@ data class AvtPrefsState(
     val notes: List<AvtNote> = emptyList()
 )
 
-fun defaultAvtBranches(): List<AvtBranch> = listOf(
-    AvtBranch("br_1", "Revisar mensajes", "09:30", "alta", false, 24, 0.9f),
-    AvtBranch("br_2", "Bloque de enfoque", "12:00", "media", false, 52, -0.78f),
-    AvtBranch("br_3", "Cierre del día", "19:00", "media", false, 78, 0.72f)
+fun parseTimeToMinutes(time: String): Int {
+    val clean = time.trim()
+    val parts = clean.split(":")
+    val hour = parts.getOrNull(0)?.toIntOrNull()
+    val minute = parts.getOrNull(1)?.toIntOrNull()
+    if (hour == null || hour !in 0..23) return 12 * 60
+    val safeMin = if (minute != null && minute in 0..59) minute else 0
+    return hour * 60 + safeMin
+}
+
+fun normalizeTimeString(time: String): String {
+    val total = parseTimeToMinutes(time)
+    val h = (total / 60).toString().padStart(2, '0')
+    val m = (total % 60).toString().padStart(2, '0')
+    return "$h:$m"
+}
+
+fun computeTimelinePosition(time: String): Int {
+    val totalMinutes = parseTimeToMinutes(time)
+    // Map 06:00 (360) .. 22:00 (1320) across 10..88
+    val fraction = ((totalMinutes - 360f) / 960f).coerceIn(0f, 1f)
+    return (10f + fraction * 78f).toInt()
+}
+
+fun sortBranchesByTime(branches: List<AvtBranch>): List<AvtBranch> {
+    return branches
+        .sortedWith(compareBy<AvtBranch> { parseTimeToMinutes(it.time) }.thenBy { it.title.lowercase() })
+        .mapIndexed { idx, branch ->
+            val sign = if (idx % 2 == 0) 1f else -1f
+            val amp = if (branch.priority == "alta") 0.88f else 0.76f
+            branch.copy(
+                time = normalizeTimeString(branch.time),
+                position = computeTimelinePosition(branch.time),
+                offset = sign * amp
+            )
+        }
+}
+
+fun defaultAvtBranches(): List<AvtBranch> = sortBranchesByTime(
+    listOf(
+        AvtBranch("br_1", "Revisar mensajes", "09:30", "alta", false),
+        AvtBranch("br_2", "Bloque de enfoque", "12:00", "media", false),
+        AvtBranch("br_3", "Cierre del día", "19:00", "media", false)
+    )
 )
 
 object AvtStore {
@@ -141,7 +181,7 @@ object AvtStore {
                 use24Hour = obj.optBoolean("use24Hour", true),
                 completedSessions = obj.optInt("completedSessions", 0),
                 totalFocusMinutes = obj.optInt("totalFocusMinutes", 0),
-                branches = branches,
+                branches = sortBranchesByTime(branches),
                 notes = notes
             )
         } catch (_: Throwable) {
@@ -151,8 +191,9 @@ object AvtStore {
 
     fun save(context: Context, state: AvtPrefsState) {
         try {
+            val orderedBranches = sortBranchesByTime(state.branches)
             val branchesArr = JSONArray()
-            state.branches.forEach { b ->
+            orderedBranches.forEach { b ->
                 branchesArr.put(
                     JSONObject()
                         .put("id", b.id)
@@ -195,9 +236,14 @@ object AvtStore {
 }
 
 val MISS_MINUTES_QUOTES = listOf(
-    "¡Hola, cariño!",
-    "Todo en orden en la AVT.",
-    "¡Por todos los tiempos!",
-    "Mantén la Senda despejada.",
-    "Cero variantes fuera de control."
+    "Otra vez desbloqueando el cel... qué sorpresa.",
+    "¿En serio necesitas scrollear otra vez, cariño?",
+    "Tu tiempo vale oro. Y aquí estás, mirándome.",
+    "Sí, claro, «solo cinco minutos». Te creo.",
+    "Tus divergencias no se van a arreglar solas.",
+    "Si pudiera podar tus distracciones, ya lo habría hecho.",
+    "Brillante uso de tus minutos. De verdad.",
+    "¿No tenías algo útil que hacer fuera de la pantalla?",
+    "Vigilo el reloj por ti. Y no estoy impresionada.",
+    "Deja el teléfono un rato, antes de que te reinicie el día."
 )
