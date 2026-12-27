@@ -13,7 +13,7 @@ android {
         val monotonicCode = ((System.currentTimeMillis() - 1700000000000L) / 10000L)
             .toInt()
             .coerceAtLeast(100 + ciRun)
-        applicationId = "com.senda.launcher"
+        applicationId = "com.senda.avt"
         minSdk = 26
         targetSdk = 35
         versionCode = monotonicCode

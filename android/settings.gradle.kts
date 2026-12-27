@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SendaLauncher"
+rootProject.name = "SendaAVT"
 include(":app")
