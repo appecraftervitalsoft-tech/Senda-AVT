@@ -18,6 +18,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -313,1733 +314,126 @@ fun LauncherScreen(
         }
         val tempUnit = if (settings.weatherFahrenheit) "°F" else "°C"
 
+
         if ((isLandscape || isDeskMode) && !isDrawerOpen) {
-            // Modo horizontal: Estación reloj & clima a pantalla completa
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "ESTACIÓN RELOJ & CLIMA",
-                        color = mutedColor,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.2.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = fontFamily
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .background(if (isDeskDimmed) fgColor else surfaceColor, RoundedCornerShape(10.dp))
-                                .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                .clickable { onToggleDeskDim() }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = if (isDeskDimmed) "Brillo normal" else "Atenuar",
-                                color = if (isDeskDimmed) surfaceColor else fgColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                fontFamily = fontFamily
-                            )
-                        }
-                        if (isDeskMode) {
-                            Box(
-                                modifier = Modifier
-                                    .background(surfaceColor, RoundedCornerShape(10.dp))
-                                    .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                    .clickable { onToggleDeskMode(false) }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                            ) {
-                                Text(
-                                    text = "Salir",
-                                    color = fgColor,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFamily = fontFamily
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(surfaceColor, RoundedCornerShape(10.dp))
-                                .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
-                                .clickable { onDrawerOpenChange(true) }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                        ) {
-                            Text(
-                                text = "Apps",
-                                color = fgColor,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                fontFamily = fontFamily
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(surfaceColor, RoundedCornerShape(10.dp))
-                                .border(1.dp, mutedColor.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
-                                .clickable { onOpenSettings("main") }
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SettingsGearIcon(tint = fgColor, size = 18.dp)
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .graphicsLayer { alpha = if (isDeskDimmed) 0.45f else 1f },
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Columna izquierda: Gran reloj y fecha
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = timeText,
-                            color = fgColor,
-                            fontSize = 86.sp,
-                            lineHeight = 90.sp,
-                            fontFamily = fontFamily,
-                            fontWeight = FontWeight.Light,
-                            letterSpacing = (-2.5).sp,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.clickable(onClick = onClockClick)
-                        )
-                        Text(
-                            text = dateLabel,
-                            color = mutedColor,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = fontFamily,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                        if (settings.focusMode) {
-                            Text(
-                                text = "Modo enfoque activo",
-                                color = mutedColor.copy(alpha = 0.8f),
-                                fontSize = 12.sp,
-                                fontFamily = fontFamily,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .fillMaxHeight(0.68f)
-                            .background(mutedColor.copy(alpha = 0.2f))
-                    )
-
-                    // Columna derecha: Estación meteorológica
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClick = onWeatherClick),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(18.dp)
-                        ) {
-                            WeatherStatusIcon(
-                                condition = weather?.condition ?: "",
-                                tint = fgColor.copy(alpha = 0.92f),
-                                size = 68.dp
-                            )
-                            Column {
-                                Text(
-                                    text = if (tempValue != null) "$tempValue$tempUnit" else "--°",
-                                    color = fgColor,
-                                    fontSize = 46.sp,
-                                    lineHeight = 48.sp,
-                                    fontFamily = fontFamily,
-                                    fontWeight = FontWeight.Light,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = weather?.condition ?: "Toca para configurar clima",
-                                    color = fgColor.copy(alpha = 0.9f),
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFamily = fontFamily,
-                                    modifier = Modifier.padding(top = 2.dp)
-                                )
-                                if (weather != null && weather.city.isNotBlank()) {
-                                    Text(
-                                        text = weather.city,
-                                        color = mutedColor,
-                                        fontSize = 13.sp,
-                                        fontFamily = fontFamily,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 14.dp),
-                            color = mutedColor.copy(alpha = 0.18f)
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp)
-                        ) {
-                            WeatherMetricCell(
-                                label = "Sensación",
-                                value = if (feelsLikeValue != null) "$feelsLikeValue°" else "—",
-                                fgColor = fgColor,
-                                mutedColor = mutedColor,
-                                fontFamily = fontFamily,
-                                modifier = Modifier.weight(1f)
-                            )
-                            WeatherMetricCell(
-                                label = "Humedad",
-                                value = weather?.humidityPercent?.let { "$it%" } ?: "—",
-                                fgColor = fgColor,
-                                mutedColor = mutedColor,
-                                fontFamily = fontFamily,
-                                modifier = Modifier.weight(1f)
-                            )
-                            WeatherMetricCell(
-                                label = "Viento",
-                                value = weather?.windKmh?.let { "$it km/h" } ?: "—",
-                                fgColor = fgColor,
-                                mutedColor = mutedColor,
-                                fontFamily = fontFamily,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (minValue != null && maxValue != null || weather?.pressureHpa != null) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(20.dp)
-                            ) {
-                                if (minValue != null && maxValue != null) {
-                                    WeatherMetricCell(
-                                        label = "Mín / Máx",
-                                        value = "$minValue° / $maxValue°",
-                                        fgColor = fgColor,
-                                        mutedColor = mutedColor,
-                                        fontFamily = fontFamily,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (weather?.pressureHpa != null) {
-                                    WeatherMetricCell(
-                                        label = "Presión",
-                                        value = "${weather.pressureHpa} hPa",
-                                        fgColor = fgColor,
-                                        mutedColor = mutedColor,
-                                        fontFamily = fontFamily,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-        // Pantalla Principal Limpia (sin categorías)
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 18.dp)
-                .nestedScroll(homeNestedScroll)
-                .pointerInput(isDrawerOpen, longSwipeOpenThresholdPx) {
-                    detectVerticalDragGestures(
-                        onDragStart = { homeDragUpPx = 0f },
-                        onDragEnd = {
-                            if (!isDrawerOpen && homeDragUpPx >= longSwipeOpenThresholdPx) {
-                                onDrawerOpenChange(true)
-                            }
-                            homeDragUpPx = 0f
-                        },
-                        onDragCancel = { homeDragUpPx = 0f },
-                        onVerticalDrag = { _, dragAmount ->
-                            if (!isDrawerOpen) {
-                                if (dragAmount < 0f) {
-                                    homeDragUpPx = (homeDragUpPx + -dragAmount).coerceAtMost(longSwipeOpenThresholdPx * 1.4f)
-                                    if (homeDragUpPx >= longSwipeOpenThresholdPx) {
-                                        homeDragUpPx = 0f
-                                        onDrawerOpenChange(true)
-                                    }
-                                } else {
-                                    homeDragUpPx = (homeDragUpPx - dragAmount).coerceAtLeast(0f)
-                                }
-                            }
-                        }
-                    )
-                }
-        ) {
-            // Cabecera: Reloj + Fecha + Clima + Opciones y Bloquear
-            if (settings.showWeather && settings.weatherBesideClock) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (weather != null && weather.city.isNotBlank()) {
-                                "$dateLabel · ${weather.city}"
-                            } else {
-                                dateLabel
-                            },
-                            color = mutedColor,
-                            fontSize = 13.sp,
-                            fontFamily = fontFamily,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp)
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            MissMinutesBadge(
-                                clockTickMillis = clockTickMillis,
-                                size = 40.dp,
-                                onClick = {
-                                    missQuoteIndex = (missQuoteIndex + 1) % missQuotes.size
-                                    pinFeedbackMessage = missQuotes[missQuoteIndex]
-                                }
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .background(surfaceColor, RoundedCornerShape(10.dp))
-                                    .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                    .clickable { onToggleDeskMode(true) }
-                                    .padding(8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                DeskStationIcon(tint = avtAmberBright, size = 18.dp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .background(surfaceColor, RoundedCornerShape(10.dp))
-                                    .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                    .clickable { onOpenSettings("main") }
-                                    .padding(8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                SettingsGearIcon(tint = avtAmberBright, size = 18.dp)
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val effectiveHomeSp = if (clockSp > 56) 56 else clockSp
-                        Text(
-                            text = timeText,
-                            color = fgColor,
-                            fontSize = effectiveHomeSp.sp,
-                            lineHeight = (effectiveHomeSp + 4).sp,
-                            fontFamily = fontFamily,
-                            fontWeight = FontWeight.Light,
-                            letterSpacing = (-1.5).sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.clickable(onClick = onClockClick)
-                        )
-                        Row(
-                            modifier = Modifier
-                                .clickable(onClick = onWeatherClick)
-                                .padding(start = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            WeatherStatusIcon(
-                                condition = weather?.condition ?: "",
-                                tint = fgColor.copy(alpha = 0.92f),
-                                size = 64.dp
-                            )
-                            Column(horizontalAlignment = Alignment.Start) {
-                                Text(
-                                    text = if (tempValue != null) "$tempValue$tempUnit" else "Clima",
-                                    color = fgColor,
-                                    fontSize = 28.sp,
-                                    lineHeight = 30.sp,
-                                    fontFamily = fontFamily,
-                                    fontWeight = FontWeight.Light,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                Text(
-                                    text = weather?.condition ?: "Toca para ver",
-                                    color = mutedColor,
-                                    fontSize = 13.sp,
-                                    fontFamily = fontFamily,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = timeText,
-                            color = fgColor,
-                            fontSize = clockSp.sp,
-                            lineHeight = (clockSp + 4).sp,
-                            fontFamily = fontFamily,
-                            fontWeight = FontWeight.Light,
-                            letterSpacing = (-1).sp,
-                            modifier = Modifier.clickable(onClick = onClockClick)
-                        )
-                        Text(
-                            text = dateLabel,
-                            color = mutedColor,
-                            fontSize = 14.sp,
-                            fontFamily = fontFamily,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                        if (settings.showWeather) {
-                            val weatherLabel = if (weather != null && tempValue != null) {
-                                "$tempValue$tempUnit · ${weather.condition} · ${weather.city}"
-                            } else {
-                                "Clima · Toca para abrir o configurar"
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .clickable(onClick = onWeatherClick)
-                                    .padding(top = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                WeatherStatusIcon(
-                                    condition = weather?.condition ?: "",
-                                    tint = fgColor.copy(alpha = 0.8f),
-                                    size = 16.dp
-                                )
-                                Text(
-                                    text = weatherLabel,
-                                    color = mutedColor,
-                                    fontSize = 13.sp,
-                                    fontFamily = fontFamily,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        MissMinutesBadge(
-                            clockTickMillis = clockTickMillis,
-                            size = 54.dp,
-                            onClick = {
-                                missQuoteIndex = (missQuoteIndex + 1) % missQuotes.size
-                                pinFeedbackMessage = missQuotes[missQuoteIndex]
-                            }
-                        )
-                        Box(
-                            modifier = Modifier
-                                .background(surfaceColor, RoundedCornerShape(10.dp))
-                                .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { onToggleDeskMode(true) }
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            DeskStationIcon(
-                                tint = avtAmberBright,
-                                size = 18.dp
-                            )
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(surfaceColor, RoundedCornerShape(10.dp))
-                                .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .clickable { onOpenSettings("main") }
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SettingsGearIcon(
-                                tint = avtAmberBright,
-                                size = 18.dp
-                            )
-                        }
-                    }
-                }
-            }
-            SacredTimelineDivider(
-                accent = avtAccent,
-                bright = avtAmberBright,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp)
+            LandscapeDeskStation(
+                settings = settings,
+                weather = weather,
+                timeText = timeText,
+                dateLabel = dateLabel,
+                tempValue = tempValue,
+                feelsLikeValue = feelsLikeValue,
+                minValue = minValue,
+                maxValue = maxValue,
+                tempUnit = tempUnit,
+                isDeskMode = isDeskMode,
+                isDeskDimmed = isDeskDimmed,
+                fgColor = fgColor,
+                surfaceColor = surfaceColor,
+                mutedColor = mutedColor,
+                fontFamily = fontFamily,
+                onToggleDeskDim = onToggleDeskDim,
+                onToggleDeskMode = onToggleDeskMode,
+                onDrawerOpenChange = onDrawerOpenChange,
+                onOpenSettings = onOpenSettings,
+                onClockClick = onClockClick,
+                onWeatherClick = onWeatherClick
             )
-
-            LazyColumn(
-                state = homeListState,
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (query.isNotBlank()) {
-                    items(visibleApps, key = { "home_search_${it.packageName}" }) { app ->
-                        AppRow(
-                            app = app,
-                            subtitle = if (app.isPinned) "Fijada · ${app.category.labelEs}" else app.category.labelEs,
-                            itemSp = itemSp,
-                            fgColor = fgColor,
-                            surfaceColor = surfaceColor,
-                            mutedColor = mutedColor,
-                            iconStyle = settings.iconStyle,
-                            fontFamily = fontFamily,
-                            loadIcon = loadIcon,
-                            onLongClick = { handleLongPressPin(app) },
-                            onClick = { onLaunchApp(app.packageName) }
-                        )
-                    }
-                } else {
-                    // Fijadas (solo si hay apps fijadas) + Recientes
-                    if (pinnedApps.isNotEmpty() || settings.showRecents) {
-                        item(key = "pinned_and_recents") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                if (pinnedApps.isNotEmpty()) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Fijadas",
-                                                color = mutedColor,
-                                                fontSize = 12.sp,
-                                                fontFamily = fontFamily
-                                            )
-                                            Text(
-                                                text = "Editar",
-                                                color = fgColor.copy(alpha = 0.8f),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                fontFamily = fontFamily,
-                                                modifier = Modifier
-                                                    .clickable { onOpenSettings("pinned") }
-                                                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                                            )
-                                        }
-
-                                        pinnedApps.take(6).forEach { app ->
-                                            AppRow(
-                                                app = app,
-                                                itemSp = itemSp,
-                                                fgColor = fgColor,
-                                                surfaceColor = surfaceColor,
-                                                mutedColor = mutedColor,
-                                                iconStyle = settings.iconStyle,
-                                                fontFamily = fontFamily,
-                                                loadIcon = loadIcon,
-                                                compact = true,
-                                                onLongClick = { handleLongPressPin(app) },
-                                                onClick = { onLaunchApp(app.packageName) }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (settings.showRecents) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Recientes",
-                                                color = mutedColor,
-                                                fontSize = 12.sp,
-                                                fontFamily = fontFamily
-                                            )
-                                            if (pinnedApps.isEmpty()) {
-                                                Text(
-                                                    text = "Fijar apps",
-                                                    color = fgColor.copy(alpha = 0.8f),
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    fontFamily = fontFamily,
-                                                    modifier = Modifier
-                                                        .clickable { onOpenSettings("pinned") }
-                                                        .padding(horizontal = 4.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                        val recentsToShow = recentApps.take(3)
-                                        if (recentsToShow.isEmpty()) {
-                                            Text(
-                                                text = "Tus últimas 3 apps aparecerán aquí",
-                                                color = mutedColor.copy(alpha = 0.75f),
-                                                fontSize = 12.sp,
-                                                fontFamily = fontFamily,
-                                                modifier = Modifier.padding(vertical = 8.dp)
-                                            )
-                                        } else {
-                                            recentsToShow.forEach { app ->
-                                                AppRow(
-                                                    app = app,
-                                                    itemSp = itemSp,
-                                                    fgColor = fgColor,
-                                                    surfaceColor = surfaceColor,
-                                                    mutedColor = mutedColor,
-                                                    iconStyle = settings.iconStyle,
-                                                    fontFamily = fontFamily,
-                                                    loadIcon = loadIcon,
-                                                    compact = true,
-                                                    onLongClick = { handleLongPressPin(app) },
-                                                    onClick = { onLaunchApp(app.packageName) }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 12.dp),
-                                color = mutedColor.copy(alpha = 0.18f)
-                            )
-                        }
-                    } else {
-                        item(key = "pin_apps_shortcut") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onOpenSettings("pinned") }
-                                    .padding(vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Fijadas",
-                                    color = mutedColor,
-                                    fontSize = 12.sp,
-                                    fontFamily = fontFamily
-                                )
-                                Text(
-                                    text = "Fijar apps",
-                                    color = fgColor.copy(alpha = 0.8f),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFamily = fontFamily
-                                )
-                            }
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = mutedColor.copy(alpha = 0.18f)
-                            )
-                        }
-                    }
-
-                    // Sector aparte de Notificaciones
-                    if (settings.showNotificationsPanel) {
-                        item(key = "notifications_sector") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (notificationPermissionGranted) {
-                                            "Notificaciones (${notifications.size})"
-                                        } else {
-                                            "Notificaciones"
-                                        },
-                                        color = mutedColor,
-                                        fontSize = 12.sp,
-                                        fontFamily = fontFamily
-                                    )
-                                    if (notificationPermissionGranted && notifications.isNotEmpty()) {
-                                        Text(
-                                            text = "Limpiar",
-                                            color = fgColor.copy(alpha = 0.8f),
-                                            fontSize = 12.sp,
-                                            fontFamily = fontFamily,
-                                            modifier = Modifier
-                                                .clickable(onClick = onClearNotifications)
-                                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-
-                                if (!notificationPermissionGranted) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(surfaceColor, RoundedCornerShape(12.dp))
-                                            .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Column(modifier = Modifier.clickable(onClick = onRequestNotificationAccess)) {
-                                            Text(
-                                                text = "Activar acceso a notificaciones",
-                                                color = fgColor,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                fontFamily = fontFamily
-                                            )
-                                            Text(
-                                                text = "1) Tocá aquí para habilitar Senda Notificaciones.",
-                                                color = mutedColor,
-                                                fontSize = 12.sp,
-                                                fontFamily = fontFamily,
-                                                modifier = Modifier.padding(top = 2.dp)
-                                            )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .border(1.dp, mutedColor.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
-                                                .clickable(onClick = onOpenRestrictedSettings)
-                                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                                        ) {
-                                            Text(
-                                                text = "Si sale bloqueado: Info app → ⋮ → Permitir ajustes restringidos",
-                                                color = fgColor.copy(alpha = 0.85f),
-                                                fontSize = 11.sp,
-                                                fontFamily = fontFamily
-                                            )
-                                        }
-                                    }
-                                } else if (notifications.isEmpty()) {
-                                    Text(
-                                        text = "Sin notificaciones pendientes",
-                                        color = mutedColor,
-                                        fontSize = 13.sp,
-                                        fontFamily = fontFamily,
-                                        modifier = Modifier.padding(vertical = 4.dp)
-                                    )
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        notifications.take(5).forEach { notif ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .background(surfaceColor, RoundedCornerShape(10.dp))
-                                                    .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
-                                                    .clickable { onOpenNotification(notif) }
-                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = "${notif.appLabel} · ${notif.title}",
-                                                        color = fgColor,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        fontFamily = fontFamily,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    if (notif.text.isNotEmpty()) {
-                                                        Text(
-                                                            text = notif.text,
-                                                            color = mutedColor,
-                                                            fontSize = 12.sp,
-                                                            fontFamily = fontFamily,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                }
-                                                Text(
-                                                    text = "×",
-                                                    color = mutedColor,
-                                                    fontSize = 16.sp,
-                                                    modifier = Modifier
-                                                        .clickable { onDismissNotification(notif.key) }
-                                                        .padding(start = 10.dp, end = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Indicador sutil del cajón de apps (desliz largo hacia arriba o toque)
-            val pullProgress = (homeDragUpPx / longSwipeOpenThresholdPx).coerceIn(0f, 1f)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable { onDrawerOpenChange(true) }
-                    .padding(top = 6.dp, bottom = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                if (pullProgress > 0.05f) {
-                    Box(
-                        modifier = Modifier
-                            .width(64.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(mutedColor.copy(alpha = 0.2f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(pullProgress)
-                                .background(fgColor.copy(alpha = 0.75f))
-                        )
-                    }
-                }
-                Text(
-                    text = if (pullProgress > 0.15f) {
-                        "↑ Sigue deslizando para abrir el cajón"
-                    } else {
-                        "↑ Desliza largo hacia arriba · Todas las apps"
-                    },
-                    color = mutedColor.copy(alpha = if (pullProgress > 0.15f) 0.95f else 0.75f),
-                    fontSize = 11.sp,
-                    fontFamily = fontFamily
-                )
-            }
-
-            // Búsqueda rápida en zona del pulgar
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .background(surfaceColor, RoundedCornerShape(14.dp))
-                    .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = "Buscar aplicación...",
-                        color = mutedColor,
-                        fontSize = itemSp.coerceAtMost(20).sp,
-                        fontFamily = fontFamily
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    textStyle = TextStyle(
-                        color = fgColor,
-                        fontSize = itemSp.coerceAtMost(20).sp,
-                        fontFamily = fontFamily
-                    ),
-                    cursorBrush = SolidColor(fgColor),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Dock inferior de 3, 4 o 5 iconos (mantener y deslizar para reordenar, mantener sin mover para cambiar)
-            if (settings.dockCount > 0 && dockApps.isNotEmpty()) {
-                val dockIconStyle = if (settings.iconStyle == IconStyleMode.ORIGINAL) {
-                    IconStyleMode.ORIGINAL
-                } else {
-                    IconStyleMode.ADAPTADO
-                }
-                val visibleDock = dockApps.take(settings.dockCount.coerceIn(0, 5))
-                val latestDock by rememberUpdatedState(visibleDock)
-                val haptics = LocalHapticFeedback.current
-                var dockRowWidthPx by remember { mutableFloatStateOf(0f) }
-                var draggingSlotIndex by remember { mutableIntStateOf(-1) }
-                var dragOffsetX by remember { mutableFloatStateOf(0f) }
-                var didSwapDuringDrag by remember { mutableStateOf(false) }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
-                        .onSizeChanged { dockRowWidthPx = it.width.toFloat() }
-                        .pointerInput(latestDock.size) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { startOffset ->
-                                    val count = latestDock.size
-                                    if (count > 0 && dockRowWidthPx > 0f) {
-                                        val slotW = dockRowWidthPx / count
-                                        val idx = (startOffset.x / slotW).toInt().coerceIn(0, count - 1)
-                                        draggingSlotIndex = idx
-                                        dragOffsetX = 0f
-                                        didSwapDuringDrag = false
-                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                },
-                                onDragEnd = {
-                                    if (draggingSlotIndex >= 0 && !didSwapDuringDrag) {
-                                        onSwapDockSlot(draggingSlotIndex)
-                                    }
-                                    draggingSlotIndex = -1
-                                    dragOffsetX = 0f
-                                    didSwapDuringDrag = false
-                                },
-                                onDragCancel = {
-                                    draggingSlotIndex = -1
-                                    dragOffsetX = 0f
-                                    didSwapDuringDrag = false
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    val count = latestDock.size
-                                    if (draggingSlotIndex in 0 until count && dockRowWidthPx > 0f) {
-                                        val slotW = dockRowWidthPx / count
-                                        dragOffsetX += dragAmount.x
-                                        if (dragOffsetX > slotW * 0.48f && draggingSlotIndex < count - 1) {
-                                            val next = latestDock.map { it.packageName }.toMutableList()
-                                            val tmp = next[draggingSlotIndex]
-                                            next[draggingSlotIndex] = next[draggingSlotIndex + 1]
-                                            next[draggingSlotIndex + 1] = tmp
-                                            onReorderDock(next)
-                                            draggingSlotIndex += 1
-                                            dragOffsetX -= slotW
-                                            didSwapDuringDrag = true
-                                        } else if (dragOffsetX < -slotW * 0.48f && draggingSlotIndex > 0) {
-                                            val next = latestDock.map { it.packageName }.toMutableList()
-                                            val tmp = next[draggingSlotIndex]
-                                            next[draggingSlotIndex] = next[draggingSlotIndex - 1]
-                                            next[draggingSlotIndex - 1] = tmp
-                                            onReorderDock(next)
-                                            draggingSlotIndex -= 1
-                                            dragOffsetX += slotW
-                                            didSwapDuringDrag = true
-                                        }
-                                        val maxLeft = -draggingSlotIndex * slotW
-                                        val maxRight = (count - 1 - draggingSlotIndex) * slotW
-                                        dragOffsetX = dragOffsetX.coerceIn(maxLeft, maxRight)
-                                    }
-                                }
-                            )
-                        },
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    visibleDock.forEachIndexed { slotIndex, app ->
-                        val isDragging = draggingSlotIndex == slotIndex
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .zIndex(if (isDragging) 10f else 0f)
-                                .graphicsLayer {
-                                    if (isDragging) {
-                                        translationX = dragOffsetX
-                                        scaleX = 1.15f
-                                        scaleY = 1.15f
-                                    }
-                                }
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    if (draggingSlotIndex == -1) {
-                                        onLaunchApp(app.packageName)
-                                    }
-                                }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LauncherAppIcon(
-                                packageName = app.packageName,
-                                fallbackInitial = app.label.take(1).uppercase(),
-                                iconStyle = dockIconStyle,
-                                size = 44.dp,
-                                fgColor = fgColor,
-                                surfaceColor = surfaceColor,
-                                mutedColor = mutedColor,
-                                loadIcon = loadIcon
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        } else {
+            HomePortraitContent(
+                settings = settings,
+                weather = weather,
+                visibleApps = visibleApps,
+                pinnedApps = pinnedApps,
+                recentApps = recentApps,
+                dockApps = dockApps,
+                notifications = notifications,
+                notificationPermissionGranted = notificationPermissionGranted,
+                isDrawerOpen = isDrawerOpen,
+                timeText = timeText,
+                dateLabel = dateLabel,
+                tempValue = tempValue,
+                tempUnit = tempUnit,
+                itemSp = itemSp,
+                clockSp = clockSp,
+                clockTickMillis = clockTickMillis,
+                query = query,
+                onQueryChange = { query = it },
+                homeListState = homeListState,
+                homeNestedScroll = homeNestedScroll,
+                longSwipeOpenThresholdPx = longSwipeOpenThresholdPx,
+                homeDragUpPx = homeDragUpPx,
+                onHomeDragUpPxChange = { homeDragUpPx = it },
+                fgColor = fgColor,
+                surfaceColor = surfaceColor,
+                mutedColor = mutedColor,
+                avtAccent = avtAccent,
+                avtAmberBright = avtAmberBright,
+                fontFamily = fontFamily,
+                loadIcon = loadIcon,
+                onMissMinutesClick = {
+                    missQuoteIndex = (missQuoteIndex + 1) % missQuotes.size
+                    pinFeedbackMessage = missQuotes[missQuoteIndex]
+                },
+                onDrawerOpenChange = onDrawerOpenChange,
+                onToggleDeskMode = onToggleDeskMode,
+                onOpenSettings = onOpenSettings,
+                onClockClick = onClockClick,
+                onWeatherClick = onWeatherClick,
+                onOpenNotification = onOpenNotification,
+                onDismissNotification = onDismissNotification,
+                onClearNotifications = onClearNotifications,
+                onRequestNotificationAccess = onRequestNotificationAccess,
+                onOpenRestrictedSettings = onOpenRestrictedSettings,
+                onSwapDockSlot = onSwapDockSlot,
+                onReorderDock = onReorderDock,
+                onLongPressPin = handleLongPressPin,
+                onLaunchApp = onLaunchApp
+            )
         }
 
-        // Cajón de apps con todas las categorías (desliz largo hacia arriba)
         AnimatedVisibility(
             visible = isDrawerOpen,
             enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(bgColor)
-                    .systemBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-                    .nestedScroll(drawerNestedScroll)
-            ) {
-                // Cabecera del cajón + arrastre hacia abajo para cerrar
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pointerInput(swipeCloseThresholdPx) {
-                            detectVerticalDragGestures(
-                                onDragStart = { drawerDragDownPx = 0f },
-                                onDragEnd = {
-                                    if (drawerDragDownPx >= swipeCloseThresholdPx) {
-                                        onDrawerOpenChange(false)
-                                    }
-                                    drawerDragDownPx = 0f
-                                },
-                                onDragCancel = { drawerDragDownPx = 0f },
-                                onVerticalDrag = { _, dragAmount ->
-                                    if (dragAmount > 0f) {
-                                        drawerDragDownPx += dragAmount
-                                        if (drawerDragDownPx >= swipeCloseThresholdPx) {
-                                            drawerDragDownPx = 0f
-                                            onDrawerOpenChange(false)
-                                        }
-                                    }
-                                }
-                            )
-                        }
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .padding(bottom = 10.dp)
-                            .width(42.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(mutedColor.copy(alpha = 0.35f))
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Todas las apps",
-                                color = fgColor,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = fontFamily
-                            )
-                            Text(
-                                text = "${visibleApps.size} aplicaciones",
-                                color = mutedColor,
-                                fontSize = 12.sp,
-                                fontFamily = fontFamily
-                            )
-                        }
-
-                        Text(
-                            text = "Cerrar",
-                            color = mutedColor,
-                            fontSize = 13.sp,
-                            fontFamily = fontFamily,
-                            modifier = Modifier
-                                .clickable { onDrawerOpenChange(false) }
-                                .padding(start = 8.dp, top = 6.dp, bottom = 6.dp)
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        DrawerViewMode.entries.forEach { mode ->
-                            DrawerModePill(
-                                label = mode.labelEs,
-                                selected = drawerMode == mode,
-                                fgColor = fgColor,
-                                surfaceColor = surfaceColor,
-                                mutedColor = mutedColor,
-                                fontFamily = fontFamily,
-                                onClick = {
-                                    editingCardId = null
-                                    cardSearchQuery = ""
-                                    onUpdateSettings(settings.copy(drawerMode = mode))
-                                }
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
-
-                if (query.isNotBlank()) {
-                    LazyColumn(
-                        state = drawerListState,
-                        modifier = Modifier.weight(1f).padding(top = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(visibleApps, key = { "drawer_q_${it.packageName}" }) { app ->
-                            AppRow(
-                                app = app,
-                                subtitle = if (app.isPinned) "Fijada · ${app.category.labelEs}" else app.category.labelEs,
-                                itemSp = itemSp,
-                                fgColor = fgColor,
-                                surfaceColor = surfaceColor,
-                                mutedColor = mutedColor,
-                                iconStyle = settings.iconStyle,
-                                fontFamily = fontFamily,
-                                loadIcon = loadIcon,
-                                onLongClick = { handleLongPressPin(app) },
-                                onClick = {
-                                    onDrawerOpenChange(false)
-                                    onLaunchApp(app.packageName)
-                                }
-                            )
-                        }
-                    }
-                } else if (drawerMode == DrawerViewMode.CARDS) {
-                    if (editingCardId != null) {
-                        val cardPickerApps = remember(allVisibleApps, cardSearchQuery, cardAppsDraft) {
-                            val selectedSet = cardAppsDraft.toSet()
-                            allVisibleApps
-                                .filter {
-                                    cardSearchQuery.isBlank() ||
-                                        it.label.contains(cardSearchQuery, ignoreCase = true) ||
-                                        it.category.labelEs.contains(cardSearchQuery, ignoreCase = true)
-                                }
-                                .sortedWith(compareByDescending<InstalledApp> { selectedSet.contains(it.packageName) }.thenBy { it.label.lowercase() })
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f).padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (editingCardId == "new") "Nueva tarjeta" else "Editar tarjeta",
-                                    color = fgColor,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFamily = fontFamily
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    DrawerModePill(
-                                        label = "Cancelar",
-                                        selected = false,
-                                        fgColor = fgColor,
-                                        surfaceColor = surfaceColor,
-                                        mutedColor = mutedColor,
-                                        fontFamily = fontFamily,
-                                        onClick = {
-                                            editingCardId = null
-                                            cardSearchQuery = ""
-                                        }
-                                    )
-                                    DrawerModePill(
-                                        label = "Guardar",
-                                        selected = true,
-                                        fgColor = fgColor,
-                                        surfaceColor = surfaceColor,
-                                        mutedColor = mutedColor,
-                                        fontFamily = fontFamily,
-                                        onClick = {
-                                            val cleanTitle = cardTitleDraft.trim().ifBlank {
-                                                "Tarjeta ${settings.customCards.size + 1}"
-                                            }
-                                            val updatedCards = if (editingCardId == "new") {
-                                                settings.customCards + CustomAppCard(
-                                                    id = "card_${System.currentTimeMillis()}",
-                                                    title = cleanTitle,
-                                                    packageNames = cardAppsDraft
-                                                )
-                                            } else {
-                                                settings.customCards.map { c ->
-                                                    if (c.id == editingCardId) {
-                                                        c.copy(title = cleanTitle, packageNames = cardAppsDraft)
-                                                    } else {
-                                                        c
-                                                    }
-                                                }
-                                            }
-                                            onUpdateSettings(settings.copy(customCards = updatedCards))
-                                            editingCardId = null
-                                            cardSearchQuery = ""
-                                        }
-                                    )
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(surfaceColor, RoundedCornerShape(12.dp))
-                                    .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                            ) {
-                                if (cardTitleDraft.isEmpty()) {
-                                    Text(
-                                        text = "Nombre de la tarjeta (ej. Trabajo, Banco)",
-                                        color = mutedColor,
-                                        fontSize = 14.sp,
-                                        fontFamily = fontFamily
-                                    )
-                                }
-                                BasicTextField(
-                                    value = cardTitleDraft,
-                                    onValueChange = { cardTitleDraft = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = fgColor, fontSize = 14.sp, fontFamily = fontFamily),
-                                    cursorBrush = SolidColor(fgColor),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
-                            if (editingCardId == "new") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    listOf("Trabajo", "Finanzas", "Día a día", "Viajes").forEach { preset ->
-                                        DrawerModePill(
-                                            label = preset,
-                                            selected = cardTitleDraft == preset,
-                                            fgColor = fgColor,
-                                            surfaceColor = surfaceColor,
-                                            mutedColor = mutedColor,
-                                            fontFamily = fontFamily,
-                                            onClick = { cardTitleDraft = preset }
-                                        )
-                                    }
-                                }
-                            } else {
-                                val currentIndex = settings.customCards.indexOfFirst { it.id == editingCardId }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (currentIndex > 0) {
-                                            DrawerModePill(
-                                                label = "↑ Subir",
-                                                selected = false,
-                                                fgColor = fgColor,
-                                                surfaceColor = surfaceColor,
-                                                mutedColor = mutedColor,
-                                                fontFamily = fontFamily,
-                                                onClick = {
-                                                    val list = settings.customCards.toMutableList()
-                                                    val item = list.removeAt(currentIndex)
-                                                    list.add(currentIndex - 1, item)
-                                                    onUpdateSettings(settings.copy(customCards = list))
-                                                }
-                                            )
-                                        }
-                                        if (currentIndex >= 0 && currentIndex < settings.customCards.lastIndex) {
-                                            DrawerModePill(
-                                                label = "↓ Bajar",
-                                                selected = false,
-                                                fgColor = fgColor,
-                                                surfaceColor = surfaceColor,
-                                                mutedColor = mutedColor,
-                                                fontFamily = fontFamily,
-                                                onClick = {
-                                                    val list = settings.customCards.toMutableList()
-                                                    val item = list.removeAt(currentIndex)
-                                                    list.add(currentIndex + 1, item)
-                                                    onUpdateSettings(settings.copy(customCards = list))
-                                                }
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "Eliminar tarjeta",
-                                        color = Color(0xFFEF4444),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFamily = fontFamily,
-                                        modifier = Modifier
-                                            .clickable {
-                                                val updated = settings.customCards.filterNot { it.id == editingCardId }
-                                                onUpdateSettings(settings.copy(customCards = updated))
-                                                editingCardId = null
-                                                cardSearchQuery = ""
-                                            }
-                                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(surfaceColor, RoundedCornerShape(12.dp))
-                                    .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(modifier = Modifier.weight(1f)) {
-                                    if (cardSearchQuery.isEmpty()) {
-                                        Text(
-                                            text = "Buscar app para esta tarjeta...",
-                                            color = mutedColor,
-                                            fontSize = 14.sp,
-                                            fontFamily = fontFamily
-                                        )
-                                    }
-                                    BasicTextField(
-                                        value = cardSearchQuery,
-                                        onValueChange = { cardSearchQuery = it },
-                                        singleLine = true,
-                                        textStyle = TextStyle(color = fgColor, fontSize = 14.sp, fontFamily = fontFamily),
-                                        cursorBrush = SolidColor(fgColor),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                                if (cardSearchQuery.isNotEmpty()) {
-                                    Text(
-                                        text = "×",
-                                        color = mutedColor,
-                                        fontSize = 18.sp,
-                                        modifier = Modifier
-                                            .clickable { cardSearchQuery = "" }
-                                            .padding(start = 10.dp)
-                                    )
-                                }
-                            }
-
-                            Text(
-                                text = "Apps seleccionadas: ${cardAppsDraft.size}",
-                                color = mutedColor,
-                                fontSize = 12.sp,
-                                fontFamily = fontFamily
-                            )
-
-                            LazyColumn(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                items(cardPickerApps, key = { "card_pick_${it.packageName}" }) { app ->
-                                    val isSelected = cardAppsDraft.contains(app.packageName)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                cardAppsDraft = if (isSelected) {
-                                                    cardAppsDraft.filterNot { it == app.packageName }
-                                                } else {
-                                                    cardAppsDraft + app.packageName
-                                                }
-                                            }
-                                            .padding(vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                        ) {
-                                            if (settings.iconStyle != IconStyleMode.SOLO_TEXTO) {
-                                                LauncherAppIcon(
-                                                    packageName = app.packageName,
-                                                    fallbackInitial = app.label.take(1).uppercase(),
-                                                    iconStyle = settings.iconStyle,
-                                                    size = 26.dp,
-                                                    fgColor = fgColor,
-                                                    surfaceColor = surfaceColor,
-                                                    mutedColor = mutedColor,
-                                                    loadIcon = loadIcon
-                                                )
-                                            }
-                                            Text(
-                                                text = app.label,
-                                                color = fgColor,
-                                                fontSize = 15.sp,
-                                                fontFamily = fontFamily,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Text(
-                                            text = if (isSelected) "Elegida" else "Elegir",
-                                            color = if (isSelected) fgColor else mutedColor,
-                                            fontSize = 13.sp,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                            fontFamily = fontFamily,
-                                            modifier = Modifier.padding(start = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        LazyColumn(
-                            state = drawerListState,
-                            modifier = Modifier.weight(1f).padding(top = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            item(key = "cards_header") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (settings.customCards.isEmpty()) {
-                                            "Organizá tus apps por tarjetas"
-                                        } else {
-                                            "${settings.customCards.size} ${if (settings.customCards.size == 1) "tarjeta" else "tarjetas"}"
-                                        },
-                                        color = mutedColor,
-                                        fontSize = 12.sp,
-                                        fontFamily = fontFamily
-                                    )
-                                    DrawerModePill(
-                                        label = "+ Nueva tarjeta",
-                                        selected = false,
-                                        fgColor = fgColor,
-                                        surfaceColor = surfaceColor,
-                                        mutedColor = mutedColor,
-                                        fontFamily = fontFamily,
-                                        onClick = {
-                                            editingCardId = "new"
-                                            cardTitleDraft = ""
-                                            cardAppsDraft = emptyList()
-                                            cardSearchQuery = ""
-                                        }
-                                    )
-                                }
-                            }
-
-                            if (settings.customCards.isEmpty()) {
-                                item(key = "cards_empty") {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(surfaceColor)
-                                            .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                                            .padding(18.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Text(
-                                            text = "Elegí tus apps y armá tus tarjetas",
-                                            color = fgColor,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFamily = fontFamily,
-                                            textAlign = TextAlign.Center
-                                        )
-                                        Text(
-                                            text = "Agrupá las apps que usás juntas en tarjetas personalizadas como Trabajo, Banco o Viajes.",
-                                            color = mutedColor,
-                                            fontSize = 13.sp,
-                                            fontFamily = fontFamily,
-                                            textAlign = TextAlign.Center
-                                        )
-                                        DrawerModePill(
-                                            label = "+ Crear primera tarjeta",
-                                            selected = true,
-                                            fgColor = fgColor,
-                                            surfaceColor = surfaceColor,
-                                            mutedColor = mutedColor,
-                                            fontFamily = fontFamily,
-                                            onClick = {
-                                                editingCardId = "new"
-                                                cardTitleDraft = ""
-                                                cardAppsDraft = emptyList()
-                                                cardSearchQuery = ""
-                                            }
-                                        )
-                                    }
-                                }
-                            } else {
-                                items(settings.customCards, key = { "card_${it.id}" }) { card ->
-                                    val cardApps = card.packageNames.mapNotNull { appsByPkg[it] }
-                                    val cols = if (settings.iconStyle == IconStyleMode.SOLO_TEXTO) 2 else 3
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(surfaceColor)
-                                            .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                                            .padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = card.title,
-                                                    color = fgColor,
-                                                    fontSize = 15.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontFamily = fontFamily,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = "${cardApps.size} ${if (cardApps.size == 1) "app" else "apps"}",
-                                                    color = mutedColor,
-                                                    fontSize = 11.sp,
-                                                    fontFamily = fontFamily
-                                                )
-                                            }
-                                            Text(
-                                                text = "Editar",
-                                                color = mutedColor,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                fontFamily = fontFamily,
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
-                                                    .clickable {
-                                                        editingCardId = card.id
-                                                        cardTitleDraft = card.title
-                                                        cardAppsDraft = card.packageNames
-                                                        cardSearchQuery = ""
-                                                    }
-                                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                                            )
-                                        }
-
-                                        if (cardApps.isEmpty()) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .border(1.dp, mutedColor.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                                                    .clickable {
-                                                        editingCardId = card.id
-                                                        cardTitleDraft = card.title
-                                                        cardAppsDraft = card.packageNames
-                                                        cardSearchQuery = ""
-                                                    }
-                                                    .padding(vertical = 14.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "Tocá Editar para elegir apps",
-                                                    color = mutedColor,
-                                                    fontSize = 12.sp,
-                                                    fontFamily = fontFamily
-                                                )
-                                            }
-                                        } else {
-                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                cardApps.chunked(cols).forEach { rowApps ->
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        rowApps.forEach { app ->
-                                                            Column(
-                                                                modifier = Modifier
-                                                                    .weight(1f)
-                                                                    .clip(RoundedCornerShape(12.dp))
-                                                                    .background(bgColor.copy(alpha = 0.45f))
-                                                                    .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
-                                                                    .clickable {
-                                                                        onDrawerOpenChange(false)
-                                                                        onLaunchApp(app.packageName)
-                                                                    }
-                                                                    .padding(horizontal = 6.dp, vertical = 10.dp),
-                                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                            ) {
-                                                                if (settings.iconStyle != IconStyleMode.SOLO_TEXTO) {
-                                                                    LauncherAppIcon(
-                                                                        packageName = app.packageName,
-                                                                        fallbackInitial = app.label.take(1).uppercase(),
-                                                                        iconStyle = settings.iconStyle,
-                                                                        size = 32.dp,
-                                                                        fgColor = fgColor,
-                                                                        surfaceColor = surfaceColor,
-                                                                        mutedColor = mutedColor,
-                                                                        loadIcon = loadIcon
-                                                                    )
-                                                                }
-                                                                Text(
-                                                                    text = app.label,
-                                                                    color = fgColor,
-                                                                    fontSize = (itemSp - 3).coerceIn(11, 16).sp,
-                                                                    fontWeight = FontWeight.Medium,
-                                                                    fontFamily = fontFamily,
-                                                                    maxLines = 1,
-                                                                    overflow = TextOverflow.Ellipsis,
-                                                                    textAlign = TextAlign.Center
-                                                                )
-                                                            }
-                                                        }
-                                                        repeat(cols - rowApps.size) {
-                                                            Spacer(modifier = Modifier.weight(1f))
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        state = drawerListState,
-                        modifier = Modifier.weight(1f).padding(top = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (drawerMode == DrawerViewMode.ALPHABETICAL) {
-                            items(visibleApps, key = { "drawer_${it.packageName}" }) { app ->
-                                AppRow(
-                                    app = app,
-                                    subtitle = if (app.isPinned) "Fijada · ${app.category.labelEs}" else app.category.labelEs,
-                                    itemSp = itemSp,
-                                    fgColor = fgColor,
-                                    surfaceColor = surfaceColor,
-                                    mutedColor = mutedColor,
-                                    iconStyle = settings.iconStyle,
-                                    fontFamily = fontFamily,
-                                    loadIcon = loadIcon,
-                                    onLongClick = { handleLongPressPin(app) },
-                                    onClick = {
-                                        onDrawerOpenChange(false)
-                                        onLaunchApp(app.packageName)
-                                    }
-                                )
-                            }
-                        } else {
-                            groupedByCategory.forEach { (category, categoryApps) ->
-                                val isExpanded = expandedCategory == category
-                                item(key = "drawer_cat_${category.name}") {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable { expandedCategory = if (isExpanded) null else category }
-                                            .padding(vertical = 8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = category.labelEs,
-                                            color = fgColor,
-                                            fontSize = categorySp.sp,
-                                            fontFamily = fontFamily,
-                                            fontWeight = if (isExpanded) FontWeight.SemiBold else FontWeight.Normal
-                                        )
-                                        Text(
-                                            text = "${categoryApps.size}",
-                                            color = mutedColor,
-                                            fontSize = 14.sp,
-                                            fontFamily = fontFamily
-                                        )
-                                    }
-                                    AnimatedVisibility(visible = isExpanded) {
-                                        Column(modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)) {
-                                            categoryApps.forEach { app ->
-                                                AppRow(
-                                                    app = app,
-                                                    subtitle = if (app.isPinned) "Fijada" else null,
-                                                    itemSp = itemSp,
-                                                    fgColor = fgColor.copy(alpha = 0.92f),
-                                                    surfaceColor = surfaceColor,
-                                                    mutedColor = mutedColor,
-                                                    iconStyle = settings.iconStyle,
-                                                    fontFamily = fontFamily,
-                                                    loadIcon = loadIcon,
-                                                    onLongClick = { handleLongPressPin(app) },
-                                                    onClick = {
-                                                        onDrawerOpenChange(false)
-                                                        onLaunchApp(app.packageName)
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Buscador en el cajón (oculto mientras se edita una tarjeta)
-                if (!(drawerMode == DrawerViewMode.CARDS && editingCardId != null && query.isBlank())) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 10.dp)
-                            .background(surfaceColor, RoundedCornerShape(14.dp))
-                            .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 16.dp, vertical = 13.dp)
-                    ) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = "Buscar en todas las apps...",
-                                color = mutedColor,
-                                fontSize = itemSp.coerceAtMost(20).sp,
-                                fontFamily = fontFamily
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = fgColor,
-                                fontSize = itemSp.coerceAtMost(20).sp,
-                                fontFamily = fontFamily
-                            ),
-                            cursorBrush = SolidColor(fgColor),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
+            AppDrawerOverlay(
+                settings = settings,
+                visibleApps = visibleApps,
+                allVisibleApps = allVisibleApps,
+                appsByPkg = appsByPkg,
+                groupedByCategory = groupedByCategory,
+                drawerMode = drawerMode,
+                query = query,
+                onQueryChange = { query = it },
+                expandedCategory = expandedCategory,
+                onExpandedCategoryChange = { expandedCategory = it },
+                editingCardId = editingCardId,
+                onEditingCardIdChange = { editingCardId = it },
+                cardTitleDraft = cardTitleDraft,
+                onCardTitleDraftChange = { cardTitleDraft = it },
+                cardAppsDraft = cardAppsDraft,
+                onCardAppsDraftChange = { cardAppsDraft = it },
+                cardSearchQuery = cardSearchQuery,
+                onCardSearchQueryChange = { cardSearchQuery = it },
+                itemSp = itemSp,
+                categorySp = categorySp,
+                drawerListState = drawerListState,
+                drawerNestedScroll = drawerNestedScroll,
+                swipeCloseThresholdPx = swipeCloseThresholdPx,
+                drawerDragDownPx = drawerDragDownPx,
+                onDrawerDragDownPxChange = { drawerDragDownPx = it },
+                bgColor = bgColor,
+                fgColor = fgColor,
+                surfaceColor = surfaceColor,
+                mutedColor = mutedColor,
+                fontFamily = fontFamily,
+                loadIcon = loadIcon,
+                onDrawerOpenChange = onDrawerOpenChange,
+                onUpdateSettings = onUpdateSettings,
+                onLongPressPin = handleLongPressPin,
+                onLaunchApp = onLaunchApp
+            )
         }
 
         if (settings.theme == LauncherThemeMode.EREADER) {
@@ -2062,6 +456,2016 @@ fun LauncherScreen(
                     fontWeight = FontWeight.Medium,
                     fontFamily = fontFamily
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeDeskStation(
+    settings: LauncherSettings,
+    weather: WeatherInfo?,
+    timeText: String,
+    dateLabel: String,
+    tempValue: Int?,
+    feelsLikeValue: Int?,
+    minValue: Int?,
+    maxValue: Int?,
+    tempUnit: String,
+    isDeskMode: Boolean,
+    isDeskDimmed: Boolean,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    fontFamily: FontFamily,
+    onToggleDeskDim: () -> Unit,
+    onToggleDeskMode: (Boolean) -> Unit,
+    onDrawerOpenChange: (Boolean) -> Unit,
+    onOpenSettings: (String) -> Unit,
+    onClockClick: () -> Unit,
+    onWeatherClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 28.dp, vertical = 18.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "ESTACIÓN RELOJ & CLIMA",
+                color = mutedColor,
+                fontSize = 11.sp,
+                letterSpacing = 1.2.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = fontFamily
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(if (isDeskDimmed) fgColor else surfaceColor, RoundedCornerShape(10.dp))
+                        .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                        .clickable { onToggleDeskDim() }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = if (isDeskDimmed) "Brillo normal" else "Atenuar",
+                        color = if (isDeskDimmed) surfaceColor else fgColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = fontFamily
+                    )
+                }
+                if (isDeskMode) {
+                    Box(
+                        modifier = Modifier
+                            .background(surfaceColor, RoundedCornerShape(10.dp))
+                            .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                            .clickable { onToggleDeskMode(false) }
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
+                    ) {
+                        Text(
+                            text = "Salir",
+                            color = fgColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = fontFamily
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .background(surfaceColor, RoundedCornerShape(10.dp))
+                        .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+                        .clickable { onDrawerOpenChange(true) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Apps",
+                        color = fgColor,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = fontFamily
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .background(surfaceColor, RoundedCornerShape(10.dp))
+                        .border(1.dp, mutedColor.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                        .clickable { onOpenSettings("main") }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SettingsGearIcon(tint = fgColor, size = 18.dp)
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+                .graphicsLayer { alpha = if (isDeskDimmed) 0.45f else 1f },
+            horizontalArrangement = Arrangement.spacedBy(28.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Columna izquierda: Gran reloj y fecha
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = timeText,
+                    color = fgColor,
+                    fontSize = 86.sp,
+                    lineHeight = 90.sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-2.5).sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clickable(onClick = onClockClick)
+                )
+                Text(
+                    text = dateLabel,
+                    color = mutedColor,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = fontFamily,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                if (settings.focusMode) {
+                    Text(
+                        text = "Modo enfoque activo",
+                        color = mutedColor.copy(alpha = 0.8f),
+                        fontSize = 12.sp,
+                        fontFamily = fontFamily,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .fillMaxHeight(0.68f)
+                    .background(mutedColor.copy(alpha = 0.2f))
+            )
+
+            // Columna derecha: Estación meteorológica
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onWeatherClick),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    WeatherStatusIcon(
+                        condition = weather?.condition ?: "",
+                        tint = fgColor.copy(alpha = 0.92f),
+                        size = 68.dp
+                    )
+                    Column {
+                        Text(
+                            text = if (tempValue != null) "$tempValue$tempUnit" else "--°",
+                            color = fgColor,
+                            fontSize = 46.sp,
+                            lineHeight = 48.sp,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Light,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = weather?.condition ?: "Toca para configurar clima",
+                            color = fgColor.copy(alpha = 0.9f),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = fontFamily,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                        if (weather != null && weather.city.isNotBlank()) {
+                            Text(
+                                text = weather.city,
+                                color = mutedColor,
+                                fontSize = 13.sp,
+                                fontFamily = fontFamily,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 14.dp),
+                    color = mutedColor.copy(alpha = 0.18f)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    WeatherMetricCell(
+                        label = "Sensación",
+                        value = if (feelsLikeValue != null) "$feelsLikeValue°" else "—",
+                        fgColor = fgColor,
+                        mutedColor = mutedColor,
+                        fontFamily = fontFamily,
+                        modifier = Modifier.weight(1f)
+                    )
+                    WeatherMetricCell(
+                        label = "Humedad",
+                        value = weather?.humidityPercent?.let { "$it%" } ?: "—",
+                        fgColor = fgColor,
+                        mutedColor = mutedColor,
+                        fontFamily = fontFamily,
+                        modifier = Modifier.weight(1f)
+                    )
+                    WeatherMetricCell(
+                        label = "Viento",
+                        value = weather?.windKmh?.let { "$it km/h" } ?: "—",
+                        fgColor = fgColor,
+                        mutedColor = mutedColor,
+                        fontFamily = fontFamily,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (minValue != null && maxValue != null || weather?.pressureHpa != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        if (minValue != null && maxValue != null) {
+                            WeatherMetricCell(
+                                label = "Mín / Máx",
+                                value = "$minValue° / $maxValue°",
+                                fgColor = fgColor,
+                                mutedColor = mutedColor,
+                                fontFamily = fontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (weather?.pressureHpa != null) {
+                            WeatherMetricCell(
+                                label = "Presión",
+                                value = "${weather.pressureHpa} hPa",
+                                fgColor = fgColor,
+                                mutedColor = mutedColor,
+                                fontFamily = fontFamily,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomePortraitContent(
+    settings: LauncherSettings,
+    weather: WeatherInfo?,
+    visibleApps: List<InstalledApp>,
+    pinnedApps: List<InstalledApp>,
+    recentApps: List<InstalledApp>,
+    dockApps: List<InstalledApp>,
+    notifications: List<AppNotificationItem>,
+    notificationPermissionGranted: Boolean,
+    isDrawerOpen: Boolean,
+    timeText: String,
+    dateLabel: String,
+    tempValue: Int?,
+    tempUnit: String,
+    itemSp: Int,
+    clockSp: Int,
+    clockTickMillis: Long,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    homeListState: LazyListState,
+    homeNestedScroll: NestedScrollConnection,
+    longSwipeOpenThresholdPx: Float,
+    homeDragUpPx: Float,
+    onHomeDragUpPxChange: (Float) -> Unit,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    avtAccent: Color,
+    avtAmberBright: Color,
+    fontFamily: FontFamily,
+    loadIcon: (String) -> ImageBitmap?,
+    onMissMinutesClick: () -> Unit,
+    onDrawerOpenChange: (Boolean) -> Unit,
+    onToggleDeskMode: (Boolean) -> Unit,
+    onOpenSettings: (String) -> Unit,
+    onClockClick: () -> Unit,
+    onWeatherClick: () -> Unit,
+    onOpenNotification: (AppNotificationItem) -> Unit,
+    onDismissNotification: (String) -> Unit,
+    onClearNotifications: () -> Unit,
+    onRequestNotificationAccess: () -> Unit,
+    onOpenRestrictedSettings: () -> Unit,
+    onSwapDockSlot: (Int) -> Unit,
+    onReorderDock: (List<String>) -> Unit,
+    onLongPressPin: (InstalledApp) -> Unit,
+    onLaunchApp: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 18.dp)
+            .nestedScroll(homeNestedScroll)
+            .pointerInput(isDrawerOpen, longSwipeOpenThresholdPx) {
+                detectVerticalDragGestures(
+                    onDragStart = { onHomeDragUpPxChange(0f) },
+                    onDragEnd = {
+                        if (!isDrawerOpen && homeDragUpPx >= longSwipeOpenThresholdPx) {
+                            onDrawerOpenChange(true)
+                        }
+                        onHomeDragUpPxChange(0f)
+                    },
+                    onDragCancel = { onHomeDragUpPxChange(0f) },
+                    onVerticalDrag = { _, dragAmount ->
+                        if (!isDrawerOpen) {
+                            if (dragAmount < 0f) {
+                                val nextPull = (homeDragUpPx + -dragAmount).coerceAtMost(longSwipeOpenThresholdPx * 1.4f)
+                                        onHomeDragUpPxChange(nextPull)
+                                        if (nextPull >= longSwipeOpenThresholdPx) {
+                                    onHomeDragUpPxChange(0f)
+                                    onDrawerOpenChange(true)
+                                }
+                            } else {
+                                onHomeDragUpPxChange((homeDragUpPx - dragAmount).coerceAtLeast(0f))
+                            }
+                        }
+                    }
+                )
+            }
+    ) {
+        HomeHeaderBar(
+            settings = settings,
+            weather = weather,
+            timeText = timeText,
+            dateLabel = dateLabel,
+            tempValue = tempValue,
+            tempUnit = tempUnit,
+            clockSp = clockSp,
+            clockTickMillis = clockTickMillis,
+            fgColor = fgColor,
+            surfaceColor = surfaceColor,
+            mutedColor = mutedColor,
+            avtAccent = avtAccent,
+            avtAmberBright = avtAmberBright,
+            fontFamily = fontFamily,
+            onMissMinutesClick = onMissMinutesClick,
+            onToggleDeskMode = onToggleDeskMode,
+            onOpenSettings = onOpenSettings,
+            onClockClick = onClockClick,
+            onWeatherClick = onWeatherClick
+        )
+        SacredTimelineDivider(
+            accent = avtAccent,
+            bright = avtAmberBright,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+        )
+
+        LazyColumn(
+            state = homeListState,
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (query.isNotBlank()) {
+                items(visibleApps, key = { "home_search_${it.packageName}" }) { app ->
+                    AppRow(
+                        app = app,
+                        subtitle = if (app.isPinned) "Fijada · ${app.category.labelEs}" else app.category.labelEs,
+                        itemSp = itemSp,
+                        fgColor = fgColor,
+                        surfaceColor = surfaceColor,
+                        mutedColor = mutedColor,
+                        iconStyle = settings.iconStyle,
+                        fontFamily = fontFamily,
+                        loadIcon = loadIcon,
+                        onLongClick = { onLongPressPin(app) },
+                        onClick = { onLaunchApp(app.packageName) }
+                    )
+                }
+            } else {
+                // Fijadas (solo si hay apps fijadas) + Recientes
+                if (pinnedApps.isNotEmpty() || settings.showRecents) {
+                    item(key = "pinned_and_recents") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            if (pinnedApps.isNotEmpty()) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Fijadas",
+                                            color = mutedColor,
+                                            fontSize = 12.sp,
+                                            fontFamily = fontFamily
+                                        )
+                                        Text(
+                                            text = "Editar",
+                                            color = fgColor.copy(alpha = 0.8f),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            fontFamily = fontFamily,
+                                            modifier = Modifier
+                                                .clickable { onOpenSettings("pinned") }
+                                                .padding(horizontal = 4.dp, vertical = 2.dp)
+                                        )
+                                    }
+
+                                    pinnedApps.take(6).forEach { app ->
+                                        AppRow(
+                                            app = app,
+                                            itemSp = itemSp,
+                                            fgColor = fgColor,
+                                            surfaceColor = surfaceColor,
+                                            mutedColor = mutedColor,
+                                            iconStyle = settings.iconStyle,
+                                            fontFamily = fontFamily,
+                                            loadIcon = loadIcon,
+                                            compact = true,
+                                            onLongClick = { onLongPressPin(app) },
+                                            onClick = { onLaunchApp(app.packageName) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (settings.showRecents) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Recientes",
+                                            color = mutedColor,
+                                            fontSize = 12.sp,
+                                            fontFamily = fontFamily
+                                        )
+                                        if (pinnedApps.isEmpty()) {
+                                            Text(
+                                                text = "Fijar apps",
+                                                color = fgColor.copy(alpha = 0.8f),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                fontFamily = fontFamily,
+                                                modifier = Modifier
+                                                    .clickable { onOpenSettings("pinned") }
+                                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                    val recentsToShow = recentApps.take(3)
+                                    if (recentsToShow.isEmpty()) {
+                                        Text(
+                                            text = "Tus últimas 3 apps aparecerán aquí",
+                                            color = mutedColor.copy(alpha = 0.75f),
+                                            fontSize = 12.sp,
+                                            fontFamily = fontFamily,
+                                            modifier = Modifier.padding(vertical = 8.dp)
+                                        )
+                                    } else {
+                                        recentsToShow.forEach { app ->
+                                            AppRow(
+                                                app = app,
+                                                itemSp = itemSp,
+                                                fgColor = fgColor,
+                                                surfaceColor = surfaceColor,
+                                                mutedColor = mutedColor,
+                                                iconStyle = settings.iconStyle,
+                                                fontFamily = fontFamily,
+                                                loadIcon = loadIcon,
+                                                compact = true,
+                                                onLongClick = { onLongPressPin(app) },
+                                                onClick = { onLaunchApp(app.packageName) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            color = mutedColor.copy(alpha = 0.18f)
+                        )
+                    }
+                } else {
+                    item(key = "pin_apps_shortcut") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenSettings("pinned") }
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Fijadas",
+                                color = mutedColor,
+                                fontSize = 12.sp,
+                                fontFamily = fontFamily
+                            )
+                            Text(
+                                text = "Fijar apps",
+                                color = fgColor.copy(alpha = 0.8f),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFamily = fontFamily
+                            )
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            color = mutedColor.copy(alpha = 0.18f)
+                        )
+                    }
+                }
+
+                // Sector aparte de Notificaciones
+                if (settings.showNotificationsPanel) {
+                    item(key = "notifications_sector") {
+                        HomeNotificationsSection(
+                            notifications = notifications,
+                            notificationPermissionGranted = notificationPermissionGranted,
+                            fgColor = fgColor,
+                            surfaceColor = surfaceColor,
+                            mutedColor = mutedColor,
+                            fontFamily = fontFamily,
+                            onClearNotifications = onClearNotifications,
+                            onRequestNotificationAccess = onRequestNotificationAccess,
+                            onOpenRestrictedSettings = onOpenRestrictedSettings,
+                            onOpenNotification = onOpenNotification,
+                            onDismissNotification = onDismissNotification
+                        )
+                    }
+                }
+            }
+        }
+
+        // Indicador sutil del cajón de apps (desliz largo hacia arriba o toque)
+        val pullProgress = (homeDragUpPx / longSwipeOpenThresholdPx).coerceIn(0f, 1f)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable { onDrawerOpenChange(true) }
+                .padding(top = 6.dp, bottom = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (pullProgress > 0.05f) {
+                Box(
+                    modifier = Modifier
+                        .width(64.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(mutedColor.copy(alpha = 0.2f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(pullProgress)
+                            .background(fgColor.copy(alpha = 0.75f))
+                    )
+                }
+            }
+            Text(
+                text = if (pullProgress > 0.15f) {
+                    "↑ Sigue deslizando para abrir el cajón"
+                } else {
+                    "↑ Desliza largo hacia arriba · Todas las apps"
+                },
+                color = mutedColor.copy(alpha = if (pullProgress > 0.15f) 0.95f else 0.75f),
+                fontSize = 11.sp,
+                fontFamily = fontFamily
+            )
+        }
+
+        // Búsqueda rápida en zona del pulgar
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp)
+                .background(surfaceColor, RoundedCornerShape(14.dp))
+                .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            if (query.isEmpty()) {
+                Text(
+                    text = "Buscar aplicación...",
+                    color = mutedColor,
+                    fontSize = itemSp.coerceAtMost(20).sp,
+                    fontFamily = fontFamily
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(
+                    color = fgColor,
+                    fontSize = itemSp.coerceAtMost(20).sp,
+                    fontFamily = fontFamily
+                ),
+                cursorBrush = SolidColor(fgColor),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (settings.dockCount > 0 && dockApps.isNotEmpty()) {
+            HomeDockBar(
+                dockApps = dockApps,
+                settings = settings,
+                fgColor = fgColor,
+                surfaceColor = surfaceColor,
+                mutedColor = mutedColor,
+                loadIcon = loadIcon,
+                onSwapDockSlot = onSwapDockSlot,
+                onReorderDock = onReorderDock,
+                onLaunchApp = onLaunchApp
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeHeaderBar(
+    settings: LauncherSettings,
+    weather: WeatherInfo?,
+    timeText: String,
+    dateLabel: String,
+    tempValue: Int?,
+    tempUnit: String,
+    clockSp: Int,
+    clockTickMillis: Long,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    avtAccent: Color,
+    avtAmberBright: Color,
+    fontFamily: FontFamily,
+    onMissMinutesClick: () -> Unit,
+    onToggleDeskMode: (Boolean) -> Unit,
+    onOpenSettings: (String) -> Unit,
+    onClockClick: () -> Unit,
+    onWeatherClick: () -> Unit
+) {
+    if (settings.showWeather && settings.weatherBesideClock) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (weather != null && weather.city.isNotBlank()) {
+                        "$dateLabel · ${weather.city}"
+                    } else {
+                        dateLabel
+                    },
+                    color = mutedColor,
+                    fontSize = 13.sp,
+                    fontFamily = fontFamily,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MissMinutesBadge(
+                        clockTickMillis = clockTickMillis,
+                        size = 40.dp,
+                        onClick = {
+                            onMissMinutesClick()
+                        }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .background(surfaceColor, RoundedCornerShape(10.dp))
+                            .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .clickable { onToggleDeskMode(true) }
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DeskStationIcon(tint = avtAmberBright, size = 18.dp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .background(surfaceColor, RoundedCornerShape(10.dp))
+                            .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                            .clickable { onOpenSettings("main") }
+                            .padding(8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SettingsGearIcon(tint = avtAmberBright, size = 18.dp)
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val effectiveHomeSp = if (clockSp > 56) 56 else clockSp
+                Text(
+                    text = timeText,
+                    color = fgColor,
+                    fontSize = effectiveHomeSp.sp,
+                    lineHeight = (effectiveHomeSp + 4).sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-1.5).sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.clickable(onClick = onClockClick)
+                )
+                Row(
+                    modifier = Modifier
+                        .clickable(onClick = onWeatherClick)
+                        .padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    WeatherStatusIcon(
+                        condition = weather?.condition ?: "",
+                        tint = fgColor.copy(alpha = 0.92f),
+                        size = 64.dp
+                    )
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            text = if (tempValue != null) "$tempValue$tempUnit" else "Clima",
+                            color = fgColor,
+                            fontSize = 28.sp,
+                            lineHeight = 30.sp,
+                            fontFamily = fontFamily,
+                            fontWeight = FontWeight.Light,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = weather?.condition ?: "Toca para ver",
+                            color = mutedColor,
+                            fontSize = 13.sp,
+                            fontFamily = fontFamily,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                Text(
+                    text = timeText,
+                    color = fgColor,
+                    fontSize = clockSp.sp,
+                    lineHeight = (clockSp + 4).sp,
+                    fontFamily = fontFamily,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = (-1).sp,
+                    modifier = Modifier.clickable(onClick = onClockClick)
+                )
+                Text(
+                    text = dateLabel,
+                    color = mutedColor,
+                    fontSize = 14.sp,
+                    fontFamily = fontFamily,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+                if (settings.showWeather) {
+                    val weatherLabel = if (weather != null && tempValue != null) {
+                        "$tempValue$tempUnit · ${weather.condition} · ${weather.city}"
+                    } else {
+                        "Clima · Toca para abrir o configurar"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .clickable(onClick = onWeatherClick)
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        WeatherStatusIcon(
+                            condition = weather?.condition ?: "",
+                            tint = fgColor.copy(alpha = 0.8f),
+                            size = 16.dp
+                        )
+                        Text(
+                            text = weatherLabel,
+                            color = mutedColor,
+                            fontSize = 13.sp,
+                            fontFamily = fontFamily,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MissMinutesBadge(
+                    clockTickMillis = clockTickMillis,
+                    size = 54.dp,
+                    onClick = {
+                        onMissMinutesClick()
+                    }
+                )
+                Box(
+                    modifier = Modifier
+                        .background(surfaceColor, RoundedCornerShape(10.dp))
+                        .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable { onToggleDeskMode(true) }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DeskStationIcon(
+                        tint = avtAmberBright,
+                        size = 18.dp
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .background(surfaceColor, RoundedCornerShape(10.dp))
+                        .border(1.dp, avtAccent.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable { onOpenSettings("main") }
+                        .padding(8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    SettingsGearIcon(
+                        tint = avtAmberBright,
+                        size = 18.dp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeNotificationsSection(
+    notifications: List<AppNotificationItem>,
+    notificationPermissionGranted: Boolean,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    fontFamily: FontFamily,
+    onClearNotifications: () -> Unit,
+    onRequestNotificationAccess: () -> Unit,
+    onOpenRestrictedSettings: () -> Unit,
+    onOpenNotification: (AppNotificationItem) -> Unit,
+    onDismissNotification: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (notificationPermissionGranted) {
+                    "Notificaciones (${notifications.size})"
+                } else {
+                    "Notificaciones"
+                },
+                color = mutedColor,
+                fontSize = 12.sp,
+                fontFamily = fontFamily
+            )
+            if (notificationPermissionGranted && notifications.isNotEmpty()) {
+                Text(
+                    text = "Limpiar",
+                    color = fgColor.copy(alpha = 0.8f),
+                    fontSize = 12.sp,
+                    fontFamily = fontFamily,
+                    modifier = Modifier
+                        .clickable(onClick = onClearNotifications)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+            }
+        }
+
+        if (!notificationPermissionGranted) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(surfaceColor, RoundedCornerShape(12.dp))
+                    .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(modifier = Modifier.clickable(onClick = onRequestNotificationAccess)) {
+                    Text(
+                        text = "Activar acceso a notificaciones",
+                        color = fgColor,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = fontFamily
+                    )
+                    Text(
+                        text = "1) Tocá aquí para habilitar Senda Notificaciones.",
+                        color = mutedColor,
+                        fontSize = 12.sp,
+                        fontFamily = fontFamily,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .border(1.dp, mutedColor.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpenRestrictedSettings)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "Si sale bloqueado: Info app → ⋮ → Permitir ajustes restringidos",
+                        color = fgColor.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        fontFamily = fontFamily
+                    )
+                }
+            }
+        } else if (notifications.isEmpty()) {
+            Text(
+                text = "Sin notificaciones pendientes",
+                color = mutedColor,
+                fontSize = 13.sp,
+                fontFamily = fontFamily,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                notifications.take(5).forEach { notif ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(surfaceColor, RoundedCornerShape(10.dp))
+                            .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(10.dp))
+                            .clickable { onOpenNotification(notif) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${notif.appLabel} · ${notif.title}",
+                                color = fgColor,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                fontFamily = fontFamily,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (notif.text.isNotEmpty()) {
+                                Text(
+                                    text = notif.text,
+                                    color = mutedColor,
+                                    fontSize = 12.sp,
+                                    fontFamily = fontFamily,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Text(
+                            text = "×",
+                            color = mutedColor,
+                            fontSize = 16.sp,
+                            modifier = Modifier
+                                .clickable { onDismissNotification(notif.key) }
+                                .padding(start = 10.dp, end = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeDockBar(
+    dockApps: List<InstalledApp>,
+    settings: LauncherSettings,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    loadIcon: (String) -> ImageBitmap?,
+    onSwapDockSlot: (Int) -> Unit,
+    onReorderDock: (List<String>) -> Unit,
+    onLaunchApp: (String) -> Unit
+) {
+    val dockIconStyle = if (settings.iconStyle == IconStyleMode.ORIGINAL) {
+        IconStyleMode.ORIGINAL
+    } else {
+        IconStyleMode.ADAPTADO
+    }
+    val visibleDock = dockApps.take(settings.dockCount.coerceIn(0, 5))
+    val latestDock by rememberUpdatedState(visibleDock)
+    val haptics = LocalHapticFeedback.current
+    var dockRowWidthPx by remember { mutableFloatStateOf(0f) }
+    var draggingSlotIndex by remember { mutableIntStateOf(-1) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var didSwapDuringDrag by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .onSizeChanged { dockRowWidthPx = it.width.toFloat() }
+            .pointerInput(latestDock.size) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { startOffset ->
+                        val count = latestDock.size
+                        if (count > 0 && dockRowWidthPx > 0f) {
+                            val slotW = dockRowWidthPx / count
+                            val idx = (startOffset.x / slotW).toInt().coerceIn(0, count - 1)
+                            draggingSlotIndex = idx
+                            dragOffsetX = 0f
+                            didSwapDuringDrag = false
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    },
+                    onDragEnd = {
+                        if (draggingSlotIndex >= 0 && !didSwapDuringDrag) {
+                            onSwapDockSlot(draggingSlotIndex)
+                        }
+                        draggingSlotIndex = -1
+                        dragOffsetX = 0f
+                        didSwapDuringDrag = false
+                    },
+                    onDragCancel = {
+                        draggingSlotIndex = -1
+                        dragOffsetX = 0f
+                        didSwapDuringDrag = false
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        val count = latestDock.size
+                        if (draggingSlotIndex in 0 until count && dockRowWidthPx > 0f) {
+                            val slotW = dockRowWidthPx / count
+                            dragOffsetX += dragAmount.x
+                            if (dragOffsetX > slotW * 0.48f && draggingSlotIndex < count - 1) {
+                                val next = latestDock.map { it.packageName }.toMutableList()
+                                val tmp = next[draggingSlotIndex]
+                                next[draggingSlotIndex] = next[draggingSlotIndex + 1]
+                                next[draggingSlotIndex + 1] = tmp
+                                onReorderDock(next)
+                                draggingSlotIndex += 1
+                                dragOffsetX -= slotW
+                                didSwapDuringDrag = true
+                            } else if (dragOffsetX < -slotW * 0.48f && draggingSlotIndex > 0) {
+                                val next = latestDock.map { it.packageName }.toMutableList()
+                                val tmp = next[draggingSlotIndex]
+                                next[draggingSlotIndex] = next[draggingSlotIndex - 1]
+                                next[draggingSlotIndex - 1] = tmp
+                                onReorderDock(next)
+                                draggingSlotIndex -= 1
+                                dragOffsetX += slotW
+                                didSwapDuringDrag = true
+                            }
+                            val maxLeft = -draggingSlotIndex * slotW
+                            val maxRight = (count - 1 - draggingSlotIndex) * slotW
+                            dragOffsetX = dragOffsetX.coerceIn(maxLeft, maxRight)
+                        }
+                    }
+                )
+            },
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        visibleDock.forEachIndexed { slotIndex, app ->
+            val isDragging = draggingSlotIndex == slotIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .zIndex(if (isDragging) 10f else 0f)
+                    .graphicsLayer {
+                        if (isDragging) {
+                            translationX = dragOffsetX
+                            scaleX = 1.15f
+                            scaleY = 1.15f
+                        }
+                    }
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        if (draggingSlotIndex == -1) {
+                            onLaunchApp(app.packageName)
+                        }
+                    }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                LauncherAppIcon(
+                    packageName = app.packageName,
+                    fallbackInitial = app.label.take(1).uppercase(),
+                    iconStyle = dockIconStyle,
+                    size = 44.dp,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    loadIcon = loadIcon
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppDrawerOverlay(
+    settings: LauncherSettings,
+    visibleApps: List<InstalledApp>,
+    allVisibleApps: List<InstalledApp>,
+    appsByPkg: Map<String, InstalledApp>,
+    groupedByCategory: Map<AppCategory, List<InstalledApp>>,
+    drawerMode: DrawerViewMode,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    expandedCategory: AppCategory?,
+    onExpandedCategoryChange: (AppCategory?) -> Unit,
+    editingCardId: String?,
+    onEditingCardIdChange: (String?) -> Unit,
+    cardTitleDraft: String,
+    onCardTitleDraftChange: (String) -> Unit,
+    cardAppsDraft: List<String>,
+    onCardAppsDraftChange: (List<String>) -> Unit,
+    cardSearchQuery: String,
+    onCardSearchQueryChange: (String) -> Unit,
+    itemSp: Int,
+    categorySp: Int,
+    drawerListState: LazyListState,
+    drawerNestedScroll: NestedScrollConnection,
+    swipeCloseThresholdPx: Float,
+    drawerDragDownPx: Float,
+    onDrawerDragDownPxChange: (Float) -> Unit,
+    bgColor: Color,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    fontFamily: FontFamily,
+    loadIcon: (String) -> ImageBitmap?,
+    onDrawerOpenChange: (Boolean) -> Unit,
+    onUpdateSettings: (LauncherSettings) -> Unit,
+    onLongPressPin: (InstalledApp) -> Unit,
+    onLaunchApp: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(bgColor)
+            .systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp)
+            .nestedScroll(drawerNestedScroll)
+    ) {
+        // Cabecera del cajón + arrastre hacia abajo para cerrar
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(swipeCloseThresholdPx) {
+                    detectVerticalDragGestures(
+                        onDragStart = { onDrawerDragDownPxChange(0f) },
+                        onDragEnd = {
+                            if (drawerDragDownPx >= swipeCloseThresholdPx) {
+                                onDrawerOpenChange(false)
+                            }
+                            onDrawerDragDownPxChange(0f)
+                        },
+                        onDragCancel = { onDrawerDragDownPxChange(0f) },
+                        onVerticalDrag = { _, dragAmount ->
+                            if (dragAmount > 0f) {
+                                val nextPull = drawerDragDownPx + dragAmount
+                                            onDrawerDragDownPxChange(nextPull)
+                                            if (nextPull >= swipeCloseThresholdPx) {
+                                    onDrawerDragDownPxChange(0f)
+                                    onDrawerOpenChange(false)
+                                }
+                            }
+                        }
+                    )
+                }
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 10.dp)
+                    .width(42.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(mutedColor.copy(alpha = 0.35f))
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Todas las apps",
+                        color = fgColor,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = fontFamily
+                    )
+                    Text(
+                        text = "${visibleApps.size} aplicaciones",
+                        color = mutedColor,
+                        fontSize = 12.sp,
+                        fontFamily = fontFamily
+                    )
+                }
+
+                Text(
+                    text = "Cerrar",
+                    color = mutedColor,
+                    fontSize = 13.sp,
+                    fontFamily = fontFamily,
+                    modifier = Modifier
+                        .clickable { onDrawerOpenChange(false) }
+                        .padding(start = 8.dp, top = 6.dp, bottom = 6.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DrawerViewMode.entries.forEach { mode ->
+                    DrawerModePill(
+                        label = mode.labelEs,
+                        selected = drawerMode == mode,
+                        fgColor = fgColor,
+                        surfaceColor = surfaceColor,
+                        mutedColor = mutedColor,
+                        fontFamily = fontFamily,
+                        onClick = {
+                            onEditingCardIdChange(null)
+                            onCardSearchQueryChange("")
+                            onUpdateSettings(settings.copy(drawerMode = mode))
+                        }
+                    )
+                }
+            }
+        }
+
+        HorizontalDivider(color = mutedColor.copy(alpha = 0.2f))
+
+        if (query.isNotBlank()) {
+            LazyColumn(
+                state = drawerListState,
+                modifier = Modifier.weight(1f).padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(visibleApps, key = { "drawer_q_${it.packageName}" }) { app ->
+                    AppRow(
+                        app = app,
+                        subtitle = if (app.isPinned) "Fijada · ${app.category.labelEs}" else app.category.labelEs,
+                        itemSp = itemSp,
+                        fgColor = fgColor,
+                        surfaceColor = surfaceColor,
+                        mutedColor = mutedColor,
+                        iconStyle = settings.iconStyle,
+                        fontFamily = fontFamily,
+                        loadIcon = loadIcon,
+                        onLongClick = { onLongPressPin(app) },
+                        onClick = {
+                            onDrawerOpenChange(false)
+                            onLaunchApp(app.packageName)
+                        }
+                    )
+                }
+            }
+        } else if (drawerMode == DrawerViewMode.CARDS) {
+            if (editingCardId != null) {
+                CardEditorView(
+                    modifier = Modifier.weight(1f).padding(top = 10.dp),
+                    settings = settings,
+                    allVisibleApps = allVisibleApps,
+                    editingCardId = editingCardId,
+                    cardTitleDraft = cardTitleDraft,
+                    onCardTitleDraftChange = onCardTitleDraftChange,
+                    cardAppsDraft = cardAppsDraft,
+                    onCardAppsDraftChange = onCardAppsDraftChange,
+                    cardSearchQuery = cardSearchQuery,
+                    onCardSearchQueryChange = onCardSearchQueryChange,
+                    onEditingCardIdChange = onEditingCardIdChange,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    loadIcon = loadIcon,
+                    onUpdateSettings = onUpdateSettings
+                )
+            } else {
+                CardsGridList(
+                    modifier = Modifier.weight(1f).padding(top = 10.dp),
+                    settings = settings,
+                    appsByPkg = appsByPkg,
+                    itemSp = itemSp,
+                    drawerListState = drawerListState,
+                    bgColor = bgColor,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    loadIcon = loadIcon,
+                    onEditingCardIdChange = onEditingCardIdChange,
+                    onCardTitleDraftChange = onCardTitleDraftChange,
+                    onCardAppsDraftChange = onCardAppsDraftChange,
+                    onCardSearchQueryChange = onCardSearchQueryChange,
+                    onDrawerOpenChange = onDrawerOpenChange,
+                    onLaunchApp = onLaunchApp
+                )
+            }
+        } else {
+            LazyColumn(
+                state = drawerListState,
+                modifier = Modifier.weight(1f).padding(top = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (drawerMode == DrawerViewMode.ALPHABETICAL) {
+                    items(visibleApps, key = { "drawer_${it.packageName}" }) { app ->
+                        AppRow(
+                            app = app,
+                            subtitle = if (app.isPinned) "Fijada · ${app.category.labelEs}" else app.category.labelEs,
+                            itemSp = itemSp,
+                            fgColor = fgColor,
+                            surfaceColor = surfaceColor,
+                            mutedColor = mutedColor,
+                            iconStyle = settings.iconStyle,
+                            fontFamily = fontFamily,
+                            loadIcon = loadIcon,
+                            onLongClick = { onLongPressPin(app) },
+                            onClick = {
+                                onDrawerOpenChange(false)
+                                onLaunchApp(app.packageName)
+                            }
+                        )
+                    }
+                } else {
+                    groupedByCategory.forEach { (category, categoryApps) ->
+                        val isExpanded = expandedCategory == category
+                        item(key = "drawer_cat_${category.name}") {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onExpandedCategoryChange(if (isExpanded) null else category) }
+                                    .padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = category.labelEs,
+                                    color = fgColor,
+                                    fontSize = categorySp.sp,
+                                    fontFamily = fontFamily,
+                                    fontWeight = if (isExpanded) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                                Text(
+                                    text = "${categoryApps.size}",
+                                    color = mutedColor,
+                                    fontSize = 14.sp,
+                                    fontFamily = fontFamily
+                                )
+                            }
+                            AnimatedVisibility(visible = isExpanded) {
+                                Column(modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)) {
+                                    categoryApps.forEach { app ->
+                                        AppRow(
+                                            app = app,
+                                            subtitle = if (app.isPinned) "Fijada" else null,
+                                            itemSp = itemSp,
+                                            fgColor = fgColor.copy(alpha = 0.92f),
+                                            surfaceColor = surfaceColor,
+                                            mutedColor = mutedColor,
+                                            iconStyle = settings.iconStyle,
+                                            fontFamily = fontFamily,
+                                            loadIcon = loadIcon,
+                                            onLongClick = { onLongPressPin(app) },
+                                            onClick = {
+                                                onDrawerOpenChange(false)
+                                                onLaunchApp(app.packageName)
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!(drawerMode == DrawerViewMode.CARDS && editingCardId != null && query.isBlank())) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .background(surfaceColor, RoundedCornerShape(14.dp))
+                    .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = "Buscar en todas las apps...",
+                        color = mutedColor,
+                        fontSize = itemSp.coerceAtMost(20).sp,
+                        fontFamily = fontFamily
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = fgColor,
+                        fontSize = itemSp.coerceAtMost(20).sp,
+                        fontFamily = fontFamily
+                    ),
+                    cursorBrush = SolidColor(fgColor),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardEditorView(
+    modifier: Modifier = Modifier,
+    settings: LauncherSettings,
+    allVisibleApps: List<InstalledApp>,
+    editingCardId: String?,
+    cardTitleDraft: String,
+    onCardTitleDraftChange: (String) -> Unit,
+    cardAppsDraft: List<String>,
+    onCardAppsDraftChange: (List<String>) -> Unit,
+    cardSearchQuery: String,
+    onCardSearchQueryChange: (String) -> Unit,
+    onEditingCardIdChange: (String?) -> Unit,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    fontFamily: FontFamily,
+    loadIcon: (String) -> ImageBitmap?,
+    onUpdateSettings: (LauncherSettings) -> Unit
+) {
+    val cardPickerApps = remember(allVisibleApps, cardSearchQuery, cardAppsDraft) {
+        val selectedSet = cardAppsDraft.toSet()
+        allVisibleApps
+            .filter {
+                cardSearchQuery.isBlank() ||
+                    it.label.contains(cardSearchQuery, ignoreCase = true) ||
+                    it.category.labelEs.contains(cardSearchQuery, ignoreCase = true)
+            }
+            .sortedWith(compareByDescending<InstalledApp> { selectedSet.contains(it.packageName) }.thenBy { it.label.lowercase() })
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (editingCardId == "new") "Nueva tarjeta" else "Editar tarjeta",
+                color = fgColor,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = fontFamily
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DrawerModePill(
+                    label = "Cancelar",
+                    selected = false,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    onClick = {
+                        onEditingCardIdChange(null)
+                        onCardSearchQueryChange("")
+                    }
+                )
+                DrawerModePill(
+                    label = "Guardar",
+                    selected = true,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    onClick = {
+                        val cleanTitle = cardTitleDraft.trim().ifBlank {
+                            "Tarjeta ${settings.customCards.size + 1}"
+                        }
+                        val updatedCards = if (editingCardId == "new") {
+                            settings.customCards + CustomAppCard(
+                                id = "card_${System.currentTimeMillis()}",
+                                title = cleanTitle,
+                                packageNames = cardAppsDraft
+                            )
+                        } else {
+                            settings.customCards.map { c ->
+                                if (c.id == editingCardId) {
+                                    c.copy(title = cleanTitle, packageNames = cardAppsDraft)
+                                } else {
+                                    c
+                                }
+                            }
+                        }
+                        onUpdateSettings(settings.copy(customCards = updatedCards))
+                        onEditingCardIdChange(null)
+                        onCardSearchQueryChange("")
+                    }
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(surfaceColor, RoundedCornerShape(12.dp))
+                .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            if (cardTitleDraft.isEmpty()) {
+                Text(
+                    text = "Nombre de la tarjeta (ej. Trabajo, Banco)",
+                    color = mutedColor,
+                    fontSize = 14.sp,
+                    fontFamily = fontFamily
+                )
+            }
+            BasicTextField(
+                value = cardTitleDraft,
+                onValueChange = onCardTitleDraftChange,
+                singleLine = true,
+                textStyle = TextStyle(color = fgColor, fontSize = 14.sp, fontFamily = fontFamily),
+                cursorBrush = SolidColor(fgColor),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (editingCardId == "new") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("Trabajo", "Finanzas", "Día a día", "Viajes").forEach { preset ->
+                    DrawerModePill(
+                        label = preset,
+                        selected = cardTitleDraft == preset,
+                        fgColor = fgColor,
+                        surfaceColor = surfaceColor,
+                        mutedColor = mutedColor,
+                        fontFamily = fontFamily,
+                        onClick = { onCardTitleDraftChange(preset) }
+                    )
+                }
+            }
+        } else {
+            val currentIndex = settings.customCards.indexOfFirst { it.id == editingCardId }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (currentIndex > 0) {
+                        DrawerModePill(
+                            label = "↑ Subir",
+                            selected = false,
+                            fgColor = fgColor,
+                            surfaceColor = surfaceColor,
+                            mutedColor = mutedColor,
+                            fontFamily = fontFamily,
+                            onClick = {
+                                val list = settings.customCards.toMutableList()
+                                val item = list.removeAt(currentIndex)
+                                list.add(currentIndex - 1, item)
+                                onUpdateSettings(settings.copy(customCards = list))
+                            }
+                        )
+                    }
+                    if (currentIndex >= 0 && currentIndex < settings.customCards.lastIndex) {
+                        DrawerModePill(
+                            label = "↓ Bajar",
+                            selected = false,
+                            fgColor = fgColor,
+                            surfaceColor = surfaceColor,
+                            mutedColor = mutedColor,
+                            fontFamily = fontFamily,
+                            onClick = {
+                                val list = settings.customCards.toMutableList()
+                                val item = list.removeAt(currentIndex)
+                                list.add(currentIndex + 1, item)
+                                onUpdateSettings(settings.copy(customCards = list))
+                            }
+                        )
+                    }
+                }
+                Text(
+                    text = "Eliminar tarjeta",
+                    color = Color(0xFFEF4444),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = fontFamily,
+                    modifier = Modifier
+                        .clickable {
+                            val updated = settings.customCards.filterNot { it.id == editingCardId }
+                            onUpdateSettings(settings.copy(customCards = updated))
+                            onEditingCardIdChange(null)
+                            onCardSearchQueryChange("")
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(surfaceColor, RoundedCornerShape(12.dp))
+                .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (cardSearchQuery.isEmpty()) {
+                    Text(
+                        text = "Buscar app para esta tarjeta...",
+                        color = mutedColor,
+                        fontSize = 14.sp,
+                        fontFamily = fontFamily
+                    )
+                }
+                BasicTextField(
+                    value = cardSearchQuery,
+                    onValueChange = onCardSearchQueryChange,
+                    singleLine = true,
+                    textStyle = TextStyle(color = fgColor, fontSize = 14.sp, fontFamily = fontFamily),
+                    cursorBrush = SolidColor(fgColor),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (cardSearchQuery.isNotEmpty()) {
+                Text(
+                    text = "×",
+                    color = mutedColor,
+                    fontSize = 18.sp,
+                    modifier = Modifier
+                        .clickable { onCardSearchQueryChange("") }
+                        .padding(start = 10.dp)
+                )
+            }
+        }
+
+        Text(
+            text = "Apps seleccionadas: ${cardAppsDraft.size}",
+            color = mutedColor,
+            fontSize = 12.sp,
+            fontFamily = fontFamily
+        )
+
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            items(cardPickerApps, key = { "card_pick_${it.packageName}" }) { app ->
+                val isSelected = cardAppsDraft.contains(app.packageName)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onCardAppsDraftChange(
+                                                        if (isSelected) {
+                                                            cardAppsDraft.filterNot { it == app.packageName }
+                                                        } else {
+                                                            cardAppsDraft + app.packageName
+                                                        }
+                                                    )
+                        }
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (settings.iconStyle != IconStyleMode.SOLO_TEXTO) {
+                            LauncherAppIcon(
+                                packageName = app.packageName,
+                                fallbackInitial = app.label.take(1).uppercase(),
+                                iconStyle = settings.iconStyle,
+                                size = 26.dp,
+                                fgColor = fgColor,
+                                surfaceColor = surfaceColor,
+                                mutedColor = mutedColor,
+                                loadIcon = loadIcon
+                            )
+                        }
+                        Text(
+                            text = app.label,
+                            color = fgColor,
+                            fontSize = 15.sp,
+                            fontFamily = fontFamily,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = if (isSelected) "Elegida" else "Elegir",
+                        color = if (isSelected) fgColor else mutedColor,
+                        fontSize = 13.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        fontFamily = fontFamily,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardsGridList(
+    modifier: Modifier = Modifier,
+    settings: LauncherSettings,
+    appsByPkg: Map<String, InstalledApp>,
+    itemSp: Int,
+    drawerListState: LazyListState,
+    bgColor: Color,
+    fgColor: Color,
+    surfaceColor: Color,
+    mutedColor: Color,
+    fontFamily: FontFamily,
+    loadIcon: (String) -> ImageBitmap?,
+    onEditingCardIdChange: (String?) -> Unit,
+    onCardTitleDraftChange: (String) -> Unit,
+    onCardAppsDraftChange: (List<String>) -> Unit,
+    onCardSearchQueryChange: (String) -> Unit,
+    onDrawerOpenChange: (Boolean) -> Unit,
+    onLaunchApp: (String) -> Unit
+) {
+    LazyColumn(
+        state = drawerListState,
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(key = "cards_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (settings.customCards.isEmpty()) {
+                        "Organizá tus apps por tarjetas"
+                    } else {
+                        "${settings.customCards.size} ${if (settings.customCards.size == 1) "tarjeta" else "tarjetas"}"
+                    },
+                    color = mutedColor,
+                    fontSize = 12.sp,
+                    fontFamily = fontFamily
+                )
+                DrawerModePill(
+                    label = "+ Nueva tarjeta",
+                    selected = false,
+                    fgColor = fgColor,
+                    surfaceColor = surfaceColor,
+                    mutedColor = mutedColor,
+                    fontFamily = fontFamily,
+                    onClick = {
+                        onEditingCardIdChange("new")
+                        onCardTitleDraftChange("")
+                        onCardAppsDraftChange(emptyList())
+                        onCardSearchQueryChange("")
+                    }
+                )
+            }
+        }
+
+        if (settings.customCards.isEmpty()) {
+            item(key = "cards_empty") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(surfaceColor)
+                        .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                        .padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Elegí tus apps y armá tus tarjetas",
+                        color = fgColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = fontFamily,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Agrupá las apps que usás juntas en tarjetas personalizadas como Trabajo, Banco o Viajes.",
+                        color = mutedColor,
+                        fontSize = 13.sp,
+                        fontFamily = fontFamily,
+                        textAlign = TextAlign.Center
+                    )
+                    DrawerModePill(
+                        label = "+ Crear primera tarjeta",
+                        selected = true,
+                        fgColor = fgColor,
+                        surfaceColor = surfaceColor,
+                        mutedColor = mutedColor,
+                        fontFamily = fontFamily,
+                        onClick = {
+                            onEditingCardIdChange("new")
+                            onCardTitleDraftChange("")
+                            onCardAppsDraftChange(emptyList())
+                            onCardSearchQueryChange("")
+                        }
+                    )
+                }
+            }
+        } else {
+            items(settings.customCards, key = { "card_${it.id}" }) { card ->
+                val cardApps = card.packageNames.mapNotNull { appsByPkg[it] }
+                val cols = if (settings.iconStyle == IconStyleMode.SOLO_TEXTO) 2 else 3
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(surfaceColor)
+                        .border(1.dp, mutedColor.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = card.title,
+                                color = fgColor,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = fontFamily,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${cardApps.size} ${if (cardApps.size == 1) "app" else "apps"}",
+                                color = mutedColor,
+                                fontSize = 11.sp,
+                                fontFamily = fontFamily
+                            )
+                        }
+                        Text(
+                            text = "Editar",
+                            color = mutedColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = fontFamily,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, mutedColor.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onEditingCardIdChange(card.id)
+                                    onCardTitleDraftChange(card.title)
+                                    onCardAppsDraftChange(card.packageNames)
+                                    onCardSearchQueryChange("")
+                                }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+
+                    if (cardApps.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, mutedColor.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onEditingCardIdChange(card.id)
+                                    onCardTitleDraftChange(card.title)
+                                    onCardAppsDraftChange(card.packageNames)
+                                    onCardSearchQueryChange("")
+                                }
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Tocá Editar para elegir apps",
+                                color = mutedColor,
+                                fontSize = 12.sp,
+                                fontFamily = fontFamily
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            cardApps.chunked(cols).forEach { rowApps ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowApps.forEach { app ->
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(bgColor.copy(alpha = 0.45f))
+                                                .border(1.dp, mutedColor.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                                                .clickable {
+                                                    onDrawerOpenChange(false)
+                                                    onLaunchApp(app.packageName)
+                                                }
+                                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            if (settings.iconStyle != IconStyleMode.SOLO_TEXTO) {
+                                                LauncherAppIcon(
+                                                    packageName = app.packageName,
+                                                    fallbackInitial = app.label.take(1).uppercase(),
+                                                    iconStyle = settings.iconStyle,
+                                                    size = 32.dp,
+                                                    fgColor = fgColor,
+                                                    surfaceColor = surfaceColor,
+                                                    mutedColor = mutedColor,
+                                                    loadIcon = loadIcon
+                                                )
+                                            }
+                                            Text(
+                                                text = app.label,
+                                                color = fgColor,
+                                                fontSize = (itemSp - 3).coerceIn(11, 16).sp,
+                                                fontWeight = FontWeight.Medium,
+                                                fontFamily = fontFamily,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                    repeat(cols - rowApps.size) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

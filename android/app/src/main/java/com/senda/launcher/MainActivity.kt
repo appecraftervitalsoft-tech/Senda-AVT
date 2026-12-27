@@ -128,13 +128,34 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val crashPrefs = getSharedPreferences("senda_avt_crash", Context.MODE_PRIVATE)
+        val appVersionCode = try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                info.versionCode.toLong()
+            }
+        } catch (_: Throwable) {
+            0L
+        }
+        if (crashPrefs.getLong("last_crash_version", -1L) != appVersionCode) {
+            crashPrefs.edit()
+                .remove("last_crash")
+                .putLong("last_crash_version", appVersionCode)
+                .commit()
+        }
+
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             try {
                 val sw = StringWriter()
                 throwable.printStackTrace(PrintWriter(sw))
                 val trace = "${throwable.javaClass.name}: ${throwable.message}\n\n${sw.toString().take(3500)}"
-                crashPrefs.edit().putString("last_crash", trace).commit()
+                crashPrefs.edit()
+                    .putString("last_crash", trace)
+                    .putLong("last_crash_version", appVersionCode)
+                    .commit()
             } catch (_: Throwable) {
             }
             if (previousHandler != null) {
