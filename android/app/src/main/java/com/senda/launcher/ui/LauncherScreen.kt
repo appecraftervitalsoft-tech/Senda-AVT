@@ -1,6 +1,11 @@
 package com.senda.launcher.ui
 
+import android.app.Activity
 import android.content.res.Configuration
+import android.os.Build
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -28,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -46,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -197,9 +204,13 @@ fun LauncherScreen(
         }
     }
     val timeFormat = remember(timePattern) { SimpleDateFormat(timePattern, Locale.getDefault()) }
+    val statusTimeFormat = remember(avtState.use24Hour) {
+        SimpleDateFormat(if (avtState.use24Hour) "HH:mm" else "hh:mm", Locale.getDefault())
+    }
     val dateFormat = remember { SimpleDateFormat("EEE, d MMM", Locale("es")) }
     val now = Date(currentTimeMillis)
     val timeText = runCatching { timeFormat.format(now) }.getOrDefault("--:--")
+    val statusTimeText = runCatching { statusTimeFormat.format(now) }.getOrDefault(timeText)
     val dateLabel = runCatching { dateFormat.format(now).replaceFirstChar { it.uppercase() } }.getOrDefault("")
 
     // Separate rows: 4 pinned apps + 4 most recently used apps strictly excluding the pinned ones
@@ -239,6 +250,56 @@ fun LauncherScreen(
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val view = LocalView.current
+
+    // Hide the system status bar when the custom AVT top status strip is enabled (swipe down still reveals OS bar).
+    DisposableEffect(avtState.customStatusBar, view) {
+        val window = (context as? Activity)?.window
+        if (window != null) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val controller = window.insetsController
+                    if (avtState.customStatusBar) {
+                        controller?.systemBarsBehavior =
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        controller?.hide(WindowInsets.Type.statusBars())
+                    } else {
+                        controller?.show(WindowInsets.Type.statusBars())
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    if (avtState.customStatusBar) {
+                        window.decorView.systemUiVisibility =
+                            window.decorView.systemUiVisibility or
+                                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    } else {
+                        window.decorView.systemUiVisibility =
+                            window.decorView.systemUiVisibility and
+                                View.SYSTEM_UI_FLAG_FULLSCREEN.inv() and
+                                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY.inv()
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        onDispose {
+            if (window != null && avtState.customStatusBar) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        window.insetsController?.show(WindowInsets.Type.statusBars())
+                    } else {
+                        @Suppress("DEPRECATION")
+                        window.decorView.systemUiVisibility =
+                            window.decorView.systemUiVisibility and
+                                View.SYSTEM_UI_FLAG_FULLSCREEN.inv() and
+                                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY.inv()
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -291,8 +352,11 @@ fun LauncherScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
+                    .let { if (avtState.customStatusBar) it else it.statusBarsPadding() }
             ) {
+                if (avtState.customStatusBar) {
+                    AvtTopStatusBar(timeText = statusTimeText)
+                }
                 if (activeTab != AvtTab.INICIO) {
                     AvtSecondaryTopBar(
                         activeTab = activeTab,
@@ -322,6 +386,7 @@ fun LauncherScreen(
                             currentTimeMillis = currentTimeMillis,
                             showMissMinutes = avtState.showMissMinutes,
                             monochromeIcons = avtState.monochromeIcons,
+                            useVectorIcons = avtState.previewVectorIcons,
                             weatherVibe = weatherVibe,
                             missBubble = missBubble,
                             onMissClick = {
@@ -379,7 +444,8 @@ fun LauncherScreen(
                             notifCountByPkg = notifCountByPkg,
                             onLaunchApp = onLaunchApp,
                             onLongPressPin = handlePinToggle,
-                            loadIcon = loadIcon
+                            loadIcon = loadIcon,
+                            useVectorIcons = avtState.previewVectorIcons
                         )
 
                         AvtTab.LINEA -> AvtTimelineTab(

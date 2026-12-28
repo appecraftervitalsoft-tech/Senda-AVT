@@ -68,8 +68,8 @@ fun MissMinutesHero(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400),
-            repeatMode = RepeatMode.Restart
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
         ),
         label = "weatherPhase"
     )
@@ -401,32 +401,35 @@ fun MissMinutesHero(
                 drawPath(mouthPath, ink, style = Stroke(4.1f * s, cap = StrokeCap.Round))
             }
 
-            // Foreground ambient weather particles (rain / storm / snow)
+            // Foreground ambient weather particles (smooth back-and-forth without reset jumps)
             when (weatherVibe) {
                 AvtWeatherVibe.RAIN, AvtWeatherVibe.STORM -> {
                     val drops = listOf(
-                        24f to 0.1f, 54f to 0.45f, 84f to 0.8f, 118f to 0.25f,
-                        152f to 0.65f, 186f to 0.3f, 212f to 0.72f, 40f to 0.9f, 200f to 0.05f
+                        24f to 0.10f, 54f to 0.45f, 84f to 0.78f, 118f to 0.25f,
+                        152f to 0.65f, 186f to 0.32f, 212f to 0.72f, 40f to 0.88f, 200f to 0.08f
                     )
                     drops.forEach { (baseX, offset) ->
-                        val t = (weatherPhase + offset) % 1f
-                        val y = (12f + t * 212f) * s
-                        val x = (baseX - t * 18f) * s
+                        val t = (offset * 0.45f + weatherPhase * 0.55f).coerceIn(0f, 1f)
+                        val y = (14f + t * 194f) * s
+                        val x = (baseX - t * 16f) * s
+                        val fade = (0.35f + 0.65f * kotlin.math.sin(t * 3.14159f)).coerceIn(0.25f, 1f)
+                        val baseColor = if (weatherVibe == AvtWeatherVibe.STORM) Color(0xFF9CC7EA) else Color(0xFFA9D1EF)
                         drawLine(
-                            color = if (weatherVibe == AvtWeatherVibe.STORM) Color(0xB89CC7EA) else Color(0x99A9D1EF),
+                            color = baseColor.copy(alpha = (if (weatherVibe == AvtWeatherVibe.STORM) 0.78f else 0.66f) * fade),
                             start = Offset(x, y),
                             end = Offset(x - 5f * s, y + 13f * s),
                             strokeWidth = 2.1f * s,
                             cap = StrokeCap.Round
                         )
                     }
-                    if (weatherVibe == AvtWeatherVibe.STORM && weatherPhase in 0.78f..0.85f) {
+                    if (weatherVibe == AvtWeatherVibe.STORM && weatherPhase > 0.84f) {
+                        val flashAlpha = ((weatherPhase - 0.84f) / 0.16f).coerceIn(0f, 1f)
                         boltPath.reset()
                         boltPath.moveTo(188f * s, 20f * s)
                         boltPath.lineTo(176f * s, 44f * s)
                         boltPath.lineTo(186f * s, 44f * s)
                         boltPath.lineTo(170f * s, 72f * s)
-                        drawPath(boltPath, Color(0xEEFFE88C), style = Stroke(3.2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        drawPath(boltPath, Color(0xFFFFE88C).copy(alpha = 0.92f * flashAlpha), style = Stroke(3.2f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
                     }
                 }
                 AvtWeatherVibe.SNOW -> {
@@ -435,11 +438,12 @@ fun MissMinutesHero(
                         166f to 0.70f, 198f to 0.22f, 216f to 0.60f, 44f to 0.88f
                     )
                     flakes.forEachIndexed { idx, (baseX, offset) ->
-                        val t = (weatherPhase + offset) % 1f
-                        val y = (10f + t * 216f) * s
-                        val sway = (if (idx % 2 == 0) 6f else -6f) * kotlin.math.sin(t * 6.28f) * s
+                        val t = (offset * 0.40f + weatherPhase * 0.60f).coerceIn(0f, 1f)
+                        val y = (12f + t * 198f) * s
+                        val sway = (if (idx % 2 == 0) 7f else -7f) * kotlin.math.sin(weatherPhase * 3.14159f + offset * 6.28f) * s
+                        val fade = (0.4f + 0.6f * kotlin.math.sin(t * 3.14159f)).coerceIn(0.35f, 1f)
                         drawCircle(
-                            color = Color(0xDCEEF7FF),
+                            color = Color(0xFFEEF7FF).copy(alpha = 0.88f * fade),
                             radius = (if (idx % 3 == 0) 3.4f else 2.5f) * s,
                             center = Offset(baseX * s + sway, y)
                         )

@@ -50,7 +50,8 @@ fun AvtCardsSection(
     onLaunchApp: (String) -> Unit,
     onLongPressPin: (InstalledApp) -> Unit,
     loadIcon: (String) -> ImageBitmap?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    useVectorIcons: Boolean = false
 ) {
     var editingCardId by remember { mutableStateOf<String?>(null) }
     var titleDraft by remember { mutableStateOf("") }
@@ -343,7 +344,10 @@ fun AvtCardsSection(
                                 size = 34.dp,
                                 badgeCount = 0,
                                 loadIcon = loadIcon,
-                                onClick = null
+                                onClick = null,
+                                appLabel = app.label,
+                                category = app.category,
+                                useVectorIcons = useVectorIcons
                             )
                             Text(
                                 text = app.label,
@@ -535,7 +539,8 @@ fun AvtCardsSection(
                                                 loadIcon = loadIcon,
                                                 onClick = { onLaunchApp(app.packageName) },
                                                 onLongClick = { onLongPressPin(app) },
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier.weight(1f),
+                                                useVectorIcons = useVectorIcons
                                             )
                                         }
                                         repeat(4 - rowApps.size) {

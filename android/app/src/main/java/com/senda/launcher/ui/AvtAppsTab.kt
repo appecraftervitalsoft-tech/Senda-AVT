@@ -71,7 +71,8 @@ fun AvtAppsTab(
     notifCountByPkg: Map<String, Int>,
     onLaunchApp: (String) -> Unit,
     onLongPressPin: (InstalledApp) -> Unit,
-    loadIcon: (String) -> ImageBitmap?
+    loadIcon: (String) -> ImageBitmap?,
+    useVectorIcons: Boolean = false
 ) {
     var selectedFilter by remember { mutableStateOf("Todas") }
     val viewMode = remember(selectedViewModeId) { AvtAppsViewMode.fromId(selectedViewModeId) }
@@ -145,6 +146,7 @@ fun AvtAppsTab(
                 onLaunchApp = onLaunchApp,
                 onLongPressPin = onLongPressPin,
                 loadIcon = loadIcon,
+                useVectorIcons = useVectorIcons,
                 modifier = Modifier.weight(1f).fillMaxWidth()
             )
             return@Column
@@ -267,7 +269,8 @@ fun AvtAppsTab(
                                 loadIcon = loadIcon,
                                 onClick = { onLaunchApp(app.packageName) },
                                 onLongClick = { onLongPressPin(app) },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                useVectorIcons = useVectorIcons
                             )
                         }
                         repeat(4 - rowApps.size) {
@@ -314,7 +317,10 @@ fun AvtAppsTab(
                                 size = 40.dp,
                                 badgeCount = notifCountByPkg[app.packageName] ?: 0,
                                 loadIcon = loadIcon,
-                                onClick = null
+                                onClick = null,
+                                appLabel = app.label,
+                                category = app.category,
+                                useVectorIcons = useVectorIcons
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

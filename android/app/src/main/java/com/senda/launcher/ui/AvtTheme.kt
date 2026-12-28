@@ -118,6 +118,8 @@ data class AvtPrefsState(
     val crtEffect: Boolean = true,
     val showMissMinutes: Boolean = true,
     val monochromeIcons: Boolean = true,
+    val previewVectorIcons: Boolean = true,
+    val customStatusBar: Boolean = true,
     val showSeconds: Boolean = false,
     val use24Hour: Boolean = true,
     val appsViewMode: String = "grid",
@@ -226,6 +228,8 @@ object AvtStore {
                 crtEffect = obj.optBoolean("crtEffect", true),
                 showMissMinutes = obj.optBoolean("showMissMinutes", true),
                 monochromeIcons = obj.optBoolean("monochromeIcons", true),
+                previewVectorIcons = obj.optBoolean("previewVectorIcons", true),
+                customStatusBar = obj.optBoolean("customStatusBar", true),
                 showSeconds = obj.optBoolean("showSeconds", false),
                 use24Hour = obj.optBoolean("use24Hour", true),
                 appsViewMode = obj.optString("appsViewMode", "grid"),
@@ -270,6 +274,8 @@ object AvtStore {
                 .put("crtEffect", state.crtEffect)
                 .put("showMissMinutes", state.showMissMinutes)
                 .put("monochromeIcons", state.monochromeIcons)
+                .put("previewVectorIcons", state.previewVectorIcons)
+                .put("customStatusBar", state.customStatusBar)
                 .put("showSeconds", state.showSeconds)
                 .put("use24Hour", state.use24Hour)
                 .put("appsViewMode", state.appsViewMode)

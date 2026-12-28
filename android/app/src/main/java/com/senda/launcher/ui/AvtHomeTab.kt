@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.senda.launcher.model.AppCategory
 import com.senda.launcher.model.InstalledApp
 
 @Composable
@@ -66,6 +67,7 @@ fun AvtHomeTab(
     currentTimeMillis: Long,
     showMissMinutes: Boolean,
     monochromeIcons: Boolean,
+    useVectorIcons: Boolean = false,
     weatherVibe: AvtWeatherVibe = AvtWeatherVibe.NEUTRAL,
     missBubble: String?,
     onMissClick: () -> Unit,
@@ -290,6 +292,7 @@ fun AvtHomeTab(
                             app = app,
                             badgeCount = notifCountByPkg[app.packageName] ?: 0,
                             monochromeIcons = monochromeIcons,
+                            useVectorIcons = useVectorIcons,
                             tileSize = 56.dp,
                             loadIcon = loadIcon,
                             onClick = { onLaunchApp(app.packageName) },
@@ -351,6 +354,7 @@ fun AvtHomeTab(
                         app = app,
                         badgeCount = notifCountByPkg[app.packageName] ?: 0,
                         monochromeIcons = monochromeIcons,
+                        useVectorIcons = useVectorIcons,
                         tileSize = 56.dp,
                         loadIcon = loadIcon,
                         onClick = { onLaunchApp(app.packageName) },
@@ -508,7 +512,10 @@ fun AvtHomeTab(
                             badgeCount = notifCountByPkg[app.packageName] ?: 0,
                             loadIcon = loadIcon,
                             onClick = { onLaunchApp(app.packageName) },
-                            onLongClick = { onSwapDockSlot(slotIndex) }
+                            onLongClick = { onSwapDockSlot(slotIndex) },
+                            appLabel = app.label,
+                            category = app.category,
+                            useVectorIcons = useVectorIcons
                         )
                     } else {
                         Box(
@@ -539,7 +546,8 @@ fun AvtGridTile(
     loadIcon: (String) -> ImageBitmap?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    useVectorIcons: Boolean = false
 ) {
     Column(
         modifier = modifier,
@@ -554,7 +562,10 @@ fun AvtGridTile(
             badgeCount = badgeCount,
             loadIcon = loadIcon,
             onClick = onClick,
-            onLongClick = onLongClick
+            onLongClick = onLongClick,
+            appLabel = app.label,
+            category = app.category,
+            useVectorIcons = useVectorIcons
         )
         Text(
             text = app.label,
@@ -578,10 +589,18 @@ fun AvtSquircleIcon(
     badgeCount: Int,
     loadIcon: (String) -> ImageBitmap?,
     onClick: (() -> Unit)? = null,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    appLabel: String? = null,
+    category: AppCategory? = null,
+    useVectorIcons: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
-    val iconBitmap = remember(packageName) { loadIcon(packageName) }
+    val vectorKey = remember(packageName, appLabel, category, useVectorIcons) {
+        if (useVectorIcons) resolveAvtIconKey(packageName, appLabel, category) else null
+    }
+    val iconBitmap = remember(packageName, vectorKey) {
+        if (vectorKey != null) null else loadIcon(packageName)
+    }
     val amberFilter = remember { avtAmberColorFilter() }
 
     val clickModifier = if (onClick != null) {
@@ -610,7 +629,13 @@ fun AvtSquircleIcon(
                 .then(clickModifier),
             contentAlignment = Alignment.Center
         ) {
-            if (iconBitmap != null) {
+            if (vectorKey != null) {
+                AvtPreviewVectorIcon(
+                    key = vectorKey,
+                    tint = if (monochromeIcons) AvtColors.AmberBright else AvtColors.Cream,
+                    size = size * 0.48f
+                )
+            } else if (iconBitmap != null) {
                 Image(
                     bitmap = iconBitmap,
                     contentDescription = null,

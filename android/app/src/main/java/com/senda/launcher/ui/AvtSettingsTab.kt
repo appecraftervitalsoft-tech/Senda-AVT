@@ -164,9 +164,21 @@ fun AvtSettingsTab(
             )
             HorizontalDivider(color = Color(0x1ADAAF72))
             AvtSwitchItem(
+                title = "Iconos vectoriales AVT",
+                checked = avtState.previewVectorIcons,
+                onCheckedChange = { onUpdateAvtState(avtState.copy(previewVectorIcons = it)) }
+            )
+            HorizontalDivider(color = Color(0x1ADAAF72))
+            AvtSwitchItem(
                 title = "Iconos en ámbar AVT",
                 checked = avtState.monochromeIcons,
                 onCheckedChange = { onUpdateAvtState(avtState.copy(monochromeIcons = it)) }
+            )
+            HorizontalDivider(color = Color(0x1ADAAF72))
+            AvtSwitchItem(
+                title = "Barra superior AVT",
+                checked = avtState.customStatusBar,
+                onCheckedChange = { onUpdateAvtState(avtState.copy(customStatusBar = it)) }
             )
             HorizontalDivider(color = Color(0x1ADAAF72))
             AvtSwitchItem(
