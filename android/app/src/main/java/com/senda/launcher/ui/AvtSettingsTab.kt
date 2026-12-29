@@ -186,6 +186,32 @@ fun AvtSettingsTab(
                 checked = avtState.crtEffect,
                 onCheckedChange = { onUpdateAvtState(avtState.copy(crtEffect = it)) }
             )
+            if (avtState.crtEffect) {
+                Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Intensidad CRT", color = AvtColors.Muted, fontSize = 12.sp)
+                        Text(
+                            "${avtState.crtIntensity}%",
+                            color = AvtColors.AmberBright,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Slider(
+                        value = avtState.crtIntensity.toFloat(),
+                        onValueChange = { onUpdateAvtState(avtState.copy(crtIntensity = it.toInt())) },
+                        valueRange = 10f..100f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = AvtColors.AmberBright,
+                            activeTrackColor = AvtColors.Amber,
+                            inactiveTrackColor = Color(0x33DAAF72)
+                        )
+                    )
+                }
+            }
             HorizontalDivider(color = Color(0x1ADAAF72))
             AvtSwitchItem(
                 title = "Formato 24 horas",

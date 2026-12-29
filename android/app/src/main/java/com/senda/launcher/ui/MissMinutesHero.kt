@@ -43,8 +43,11 @@ fun MissMinutesHero(
     size: Dp = 196.dp,
     speaking: Boolean = false,
     weatherVibe: AvtWeatherVibe = AvtWeatherVibe.NEUTRAL,
+    timeState: AvtMissTimeState = AvtMissTimeState.AFTERNOON,
     onClick: () -> Unit
 ) {
+    val isAsleep = timeState == AvtMissTimeState.ASLEEP && !speaking
+    val isSleepy = timeState == AvtMissTimeState.SLEEPY || (timeState == AvtMissTimeState.ASLEEP && speaking)
     val infinite = rememberInfiniteTransition(label = "miss_minutes")
     val floatY by infinite.animateFloat(
         initialValue = -4f,
@@ -122,12 +125,26 @@ fun MissMinutesHero(
 
     val boltPath = remember { Path() }
 
+    val zzzPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "zzzPhase"
+    )
+
     Box(
         modifier = Modifier
             .size(size)
             .graphicsLayer {
-                translationY = floatY
-                translationX = if (weatherVibe == AvtWeatherVibe.SNOW) shiverX else 0f
+                translationY = when {
+                    isAsleep -> floatY * 0.45f
+                    isSleepy -> floatY * 0.65f
+                    else -> floatY
+                }
+                translationX = if (weatherVibe == AvtWeatherVibe.SNOW && !isAsleep) shiverX else 0f
             }
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -139,13 +156,15 @@ fun MissMinutesHero(
             val cream = Color(0xFFFFF3DC)
             val shoeCream = Color(0xFFF7DFB3)
 
-            // Weather-reactive halo glow behind clock body
-            val haloColor = when (weatherVibe) {
-                AvtWeatherVibe.SUNNY -> Color(0x70FFA938)
-                AvtWeatherVibe.RAIN, AvtWeatherVibe.STORM -> Color(0x475E88A8)
-                AvtWeatherVibe.SNOW -> Color(0x52CBE6F7)
-                AvtWeatherVibe.CLOUDY, AvtWeatherVibe.FOG -> Color(0x3D9E8E76)
-                AvtWeatherVibe.NEUTRAL -> Color(0x55E88528)
+            // Weather & time-of-day reactive halo glow behind clock body
+            val haloColor = when {
+                isAsleep -> Color(0x2E73634B)
+                isSleepy -> Color(0x3DB07538)
+                weatherVibe == AvtWeatherVibe.SUNNY -> Color(0x70FFA938)
+                weatherVibe == AvtWeatherVibe.RAIN || weatherVibe == AvtWeatherVibe.STORM -> Color(0x475E88A8)
+                weatherVibe == AvtWeatherVibe.SNOW -> Color(0x52CBE6F7)
+                weatherVibe == AvtWeatherVibe.CLOUDY || weatherVibe == AvtWeatherVibe.FOG -> Color(0x3D9E8E76)
+                else -> Color(0x55E88528)
             }
             drawCircle(
                 brush = Brush.radialGradient(
@@ -225,8 +244,13 @@ fun MissMinutesHero(
             drawPath(rightShoe, shoeCream)
             drawPath(rightShoe, ink, style = Stroke(3.6f * s, join = StrokeJoin.Round))
 
-            // Left waving arm & cream glove
-            rotate(degrees = waveDeg, pivot = Offset(52f * s, 128f * s)) {
+            // Left arm (still when asleep, slower when sleepy, waving when awake)
+            val armAngle = when {
+                isAsleep -> -18f
+                isSleepy -> waveDeg * 0.35f - 6f
+                else -> waveDeg
+            }
+            rotate(degrees = armAngle, pivot = Offset(52f * s, 128f * s)) {
                 leftArm.reset()
                 leftArm.moveTo(52f * s, 128f * s)
                 leftArm.cubicTo(36f * s, 123f * s, 26f * s, 108f * s, 24f * s, 94f * s)
@@ -324,51 +348,82 @@ fun MissMinutesHero(
                 drawLine(cream.copy(alpha = 0.9f), Offset(120f * s, 126f * s), Offset(120f * s, 62f * s), 1.8f * s, StrokeCap.Round)
             }
 
-            // Eyebrows
+            // Eyebrows (relaxed/lowered when sleepy or asleep)
+            val browShift = when {
+                isAsleep -> 5f
+                isSleepy -> 3.5f
+                else -> 0f
+            }
             leftBrow.reset()
-            leftBrow.moveTo(85f * s, 88f * s)
-            leftBrow.cubicTo(92f * s, 81f * s, 100f * s, 81f * s, 107f * s, 85f * s)
+            leftBrow.moveTo(85f * s, (88f + browShift) * s)
+            leftBrow.cubicTo(92f * s, (81f + browShift) * s, 100f * s, (81f + browShift) * s, 107f * s, (85f + browShift) * s)
             drawPath(leftBrow, ink, style = Stroke(3.2f * s, cap = StrokeCap.Round))
 
             rightBrow.reset()
-            rightBrow.moveTo(133f * s, 85f * s)
-            rightBrow.cubicTo(140f * s, 81f * s, 148f * s, 81f * s, 155f * s, 88f * s)
+            rightBrow.moveTo(133f * s, (85f + browShift) * s)
+            rightBrow.cubicTo(140f * s, (81f + browShift) * s, 148f * s, (81f + browShift) * s, 155f * s, (88f + browShift) * s)
             drawPath(rightBrow, ink, style = Stroke(3.2f * s, cap = StrokeCap.Round))
 
-            // Cartoon oval eyes with blink and pie-cut pupils
-            val eyeScaleY = if (isBlinking) 0.12f else 1f
-            listOf(96f, 144f).forEach { ex ->
-                scale(scaleX = 1f, scaleY = eyeScaleY, pivot = Offset(ex * s, 108f * s)) {
-                    drawOval(
-                        color = Color(0xFFFFF7E6),
-                        topLeft = Offset((ex - 13.5f) * s, (108f - 17f) * s),
-                        size = Size(27f * s, 34f * s)
-                    )
-                    drawOval(
-                        color = ink,
-                        topLeft = Offset((ex - 13.5f) * s, (108f - 17f) * s),
-                        size = Size(27f * s, 34f * s),
-                        style = Stroke(3.4f * s)
-                    )
-                    drawOval(
-                        color = ink,
-                        topLeft = Offset((ex - 6.2f) * s, (109f - 8f) * s),
-                        size = Size(12.4f * s, 16f * s)
-                    )
-                    eyeHighlight.reset()
-                    eyeHighlight.moveTo(ex * s, 109f * s)
-                    eyeHighlight.lineTo((ex + 6f) * s, 104.5f * s)
-                    eyeHighlight.lineTo((ex + 6f) * s, 110.5f * s)
-                    eyeHighlight.close()
-                    drawPath(eyeHighlight, Color(0xFFFFF7E6))
+            // Eyes: asleep (closed calm arcs), sleepy (drooping half-lids), or awake with blink
+            if (isAsleep) {
+                listOf(96f, 144f).forEach { ex ->
+                    val lidPath = Path().apply {
+                        moveTo((ex - 12f) * s, 110f * s)
+                        cubicTo((ex - 5f) * s, 118f * s, (ex + 5f) * s, 118f * s, (ex + 12f) * s, 110f * s)
+                    }
+                    drawPath(lidPath, ink, style = Stroke(3.6f * s, cap = StrokeCap.Round))
+                }
+            } else {
+                val eyeScaleY = when {
+                    isBlinking -> 0.12f
+                    isSleepy -> 0.58f
+                    else -> 1f
+                }
+                listOf(96f, 144f).forEach { ex ->
+                    scale(scaleX = 1f, scaleY = eyeScaleY, pivot = Offset(ex * s, 108f * s)) {
+                        drawOval(
+                            color = Color(0xFFFFF7E6),
+                            topLeft = Offset((ex - 13.5f) * s, (108f - 17f) * s),
+                            size = Size(27f * s, 34f * s)
+                        )
+                        drawOval(
+                            color = ink,
+                            topLeft = Offset((ex - 13.5f) * s, (108f - 17f) * s),
+                            size = Size(27f * s, 34f * s),
+                            style = Stroke(3.4f * s)
+                        )
+                        drawOval(
+                            color = ink,
+                            topLeft = Offset((ex - 6.2f) * s, (109f - 8f) * s),
+                            size = Size(12.4f * s, 16f * s)
+                        )
+                        eyeHighlight.reset()
+                        eyeHighlight.moveTo(ex * s, 109f * s)
+                        eyeHighlight.lineTo((ex + 6f) * s, 104.5f * s)
+                        eyeHighlight.lineTo((ex + 6f) * s, 110.5f * s)
+                        eyeHighlight.close()
+                        drawPath(eyeHighlight, Color(0xFFFFF7E6))
+                    }
+                    if (isSleepy) {
+                        // Soft drooping upper eyelid line
+                        drawLine(
+                            color = ink,
+                            start = Offset((ex - 13f) * s, 102f * s),
+                            end = Offset((ex + 13f) * s, 102f * s),
+                            strokeWidth = 3.2f * s,
+                            cap = StrokeCap.Round
+                        )
+                    }
                 }
             }
 
             // Cute eyelashes
-            drawLine(ink, Offset(85f * s, 96f * s), Offset(79f * s, 92f * s), 2.4f * s, StrokeCap.Round)
-            drawLine(ink, Offset(88f * s, 93f * s), Offset(84f * s, 88f * s), 2.4f * s, StrokeCap.Round)
-            drawLine(ink, Offset(155f * s, 96f * s), Offset(161f * s, 92f * s), 2.4f * s, StrokeCap.Round)
-            drawLine(ink, Offset(152f * s, 93f * s), Offset(156f * s, 88f * s), 2.4f * s, StrokeCap.Round)
+            if (!isAsleep) {
+                drawLine(ink, Offset(85f * s, 96f * s), Offset(79f * s, 92f * s), 2.4f * s, StrokeCap.Round)
+                drawLine(ink, Offset(88f * s, 93f * s), Offset(84f * s, 88f * s), 2.4f * s, StrokeCap.Round)
+                drawLine(ink, Offset(155f * s, 96f * s), Offset(161f * s, 92f * s), 2.4f * s, StrokeCap.Round)
+                drawLine(ink, Offset(152f * s, 93f * s), Offset(156f * s, 88f * s), 2.4f * s, StrokeCap.Round)
+            }
 
             // Center clock pin
             drawCircle(ink, radius = 4.8f * s, center = center)
@@ -394,11 +449,50 @@ fun MissMinutesHero(
                 tonguePath.cubicTo(124f * s, 161f * s, 116f * s, 161f * s, 107f * s, 155f * s)
                 tonguePath.close()
                 drawPath(tonguePath, Color(0xFFE86E38))
+            } else if (isAsleep) {
+                // Peaceful little "o" breathing mouth
+                drawOval(
+                    color = Color(0xFF3A160B),
+                    topLeft = Offset(115f * s, 142f * s),
+                    size = Size(10f * s, 8f * s)
+                )
+            } else if (isSleepy) {
+                // Soft yawn / tired mouth
+                mouthPath.reset()
+                mouthPath.moveTo(106f * s, 145f * s)
+                mouthPath.cubicTo(114f * s, 142f * s, 126f * s, 142f * s, 134f * s, 145f * s)
+                drawPath(mouthPath, ink, style = Stroke(3.8f * s, cap = StrokeCap.Round))
             } else {
                 mouthPath.reset()
                 mouthPath.moveTo(94f * s, 139f * s)
                 mouthPath.cubicTo(108f * s, 157f * s, 132f * s, 157f * s, 146f * s, 139f * s)
                 drawPath(mouthPath, ink, style = Stroke(4.1f * s, cap = StrokeCap.Round))
+            }
+
+            // Floating "Zzz" strokes when asleep (23:00 - 06:59)
+            if (isAsleep) {
+                listOf(
+                    Triple(178f, 60f, 11f) to 0.0f,
+                    Triple(194f, 44f, 14f) to 0.33f,
+                    Triple(210f, 26f, 17f) to 0.66f
+                ).forEach { (geom, offset) ->
+                    val (bx, by, sz) = geom
+                    val t = (zzzPhase + offset) % 1f
+                    val alpha = (kotlin.math.sin(t * 3.14159f) * 0.9f).coerceIn(0f, 0.9f)
+                    val dx = (t * 8f) * s
+                    val dy = (-t * 16f) * s
+                    val zColor = Color(0xFFFFD694).copy(alpha = alpha)
+                    val x0 = bx * s + dx
+                    val y0 = by * s + dy
+                    val zw = sz * s
+                    val zPath = Path().apply {
+                        moveTo(x0, y0)
+                        lineTo(x0 + zw, y0)
+                        lineTo(x0, y0 + zw)
+                        lineTo(x0 + zw, y0 + zw)
+                    }
+                    drawPath(zPath, zColor, style = Stroke(2.6f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
             }
 
             // Foreground ambient weather particles (smooth back-and-forth without reset jumps)

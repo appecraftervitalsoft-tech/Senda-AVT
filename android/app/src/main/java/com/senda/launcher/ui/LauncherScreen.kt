@@ -8,6 +8,12 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
@@ -45,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -64,7 +71,9 @@ import com.senda.launcher.model.IconStyleMode
 import com.senda.launcher.model.InstalledApp
 import com.senda.launcher.model.LauncherSettings
 import com.senda.launcher.model.WeatherInfo
+import com.senda.launcher.service.AvtTaskReminder
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -101,7 +110,8 @@ fun LauncherScreen(
     onOpenRestrictedSettings: () -> Unit,
     onTogglePinned: (String) -> Unit = {},
     onLaunchApp: (String) -> Unit,
-    onRequestDefaultHome: () -> Unit = {}
+    onRequestDefaultHome: () -> Unit = {},
+    onRequestPostNotifications: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var avtState by remember { mutableStateOf(AvtStore.load(context)) }
@@ -248,6 +258,10 @@ fun LauncherScreen(
     val weatherVibe = remember(weather?.condition, settings.showWeather) {
         if (settings.showWeather) classifyWeatherVibe(weather?.condition) else AvtWeatherVibe.NEUTRAL
     }
+    val currentHour = remember(currentTimeMillis) {
+        Calendar.getInstance().apply { timeInMillis = currentTimeMillis }.get(Calendar.HOUR_OF_DAY)
+    }
+    val missTimeState = remember(currentHour) { resolveMissTimeState(currentHour) }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val view = LocalView.current
@@ -388,12 +402,17 @@ fun LauncherScreen(
                             monochromeIcons = avtState.monochromeIcons,
                             useVectorIcons = avtState.previewVectorIcons,
                             weatherVibe = weatherVibe,
+                            missTimeState = missTimeState,
                             missBubble = missBubble,
                             onMissClick = {
                                 if (missTapCount == 0 && settings.showWeather) {
-                                    missBubble = formatMissMinutesWeather(weather, settings.weatherFahrenheit)
+                                    missBubble = if (missTimeState == AvtMissTimeState.ASLEEP) {
+                                        "Zzz... ${formatMissMinutesWeather(weather, settings.weatherFahrenheit)}"
+                                    } else {
+                                        formatMissMinutesWeather(weather, settings.weatherFahrenheit)
+                                    }
                                 } else {
-                                    missBubble = MISS_MINUTES_QUOTES[quoteIndex % MISS_MINUTES_QUOTES.size]
+                                    missBubble = getMissMinutesQuoteForHour(currentHour, quoteIndex)
                                     quoteIndex += 1
                                 }
                                 missTapCount += 1
@@ -412,15 +431,16 @@ fun LauncherScreen(
                             notifCountByPkg = notifCountByPkg,
                             branches = avtState.branches,
                             onToggleBranch = { id ->
-                                updateAvt(
-                                    avtState.copy(
-                                        branches = sortBranchesByTime(
-                                            avtState.branches.map {
-                                                if (it.id == id) it.copy(completed = !it.completed) else it
-                                            }
-                                        )
-                                    )
+                                val nextBranches = sortBranchesByTime(
+                                    avtState.branches.map {
+                                        if (it.id == id) it.copy(completed = !it.completed) else it
+                                    }
                                 )
+                                nextBranches.firstOrNull { it.id == id }?.let { updated ->
+                                    if (updated.completed) AvtTaskReminder.cancelReminder(context, id)
+                                    else AvtTaskReminder.scheduleReminder(context, updated)
+                                }
+                                updateAvt(avtState.copy(branches = nextBranches))
                             },
                             onClockClick = onClockClick,
                             onLaunchApp = onLaunchApp,
@@ -451,24 +471,33 @@ fun LauncherScreen(
                         AvtTab.LINEA -> AvtTimelineTab(
                             branches = avtState.branches,
                             onToggleBranch = { id ->
-                                updateAvt(
-                                    avtState.copy(
-                                        branches = sortBranchesByTime(
-                                            avtState.branches.map {
-                                                if (it.id == id) it.copy(completed = !it.completed) else it
-                                            }
-                                        )
-                                    )
+                                val nextBranches = sortBranchesByTime(
+                                    avtState.branches.map {
+                                        if (it.id == id) it.copy(completed = !it.completed) else it
+                                    }
                                 )
+                                nextBranches.firstOrNull { it.id == id }?.let { updated ->
+                                    if (updated.completed) AvtTaskReminder.cancelReminder(context, id)
+                                    else AvtTaskReminder.scheduleReminder(context, updated)
+                                }
+                                updateAvt(avtState.copy(branches = nextBranches))
                             },
-                            onAddBranch = { title, time, priority ->
+                            onAddBranch = { title, time, priority, notifyBefore15 ->
                                 val newBranch = AvtBranch(
                                     id = "br_${System.currentTimeMillis()}",
                                     title = title,
                                     time = normalizeTimeString(time),
                                     priority = priority,
-                                    completed = false
+                                    completed = false,
+                                    notifyBefore15 = notifyBefore15
                                 )
+                                if (notifyBefore15) {
+                                    if (!AvtTaskReminder.hasNotificationPermission(context)) {
+                                        onRequestPostNotifications()
+                                    }
+                                    AvtTaskReminder.scheduleReminder(context, newBranch)
+                                    toastMessage = "Aviso 15 min antes activado"
+                                }
                                 updateAvt(
                                     avtState.copy(
                                         branches = sortBranchesByTime(avtState.branches + newBranch)
@@ -476,6 +505,7 @@ fun LauncherScreen(
                                 )
                             },
                             onDeleteBranch = { id ->
+                                AvtTaskReminder.cancelReminder(context, id)
                                 updateAvt(
                                     avtState.copy(
                                         branches = sortBranchesByTime(avtState.branches.filterNot { it.id == id })
@@ -532,22 +562,9 @@ fun LauncherScreen(
             }
         }
 
-        // Subtle CRT Scanlines overlay (non-blocking)
+        // Amber CRT tube overlay (scanlines, grille, rolling sweep, curved vignette)
         if (avtState.crtEffect) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val h = size.height
-                val w = size.width
-                var y = 0f
-                while (y < h) {
-                    drawLine(
-                        color = Color(0x11000000),
-                        start = Offset(0f, y),
-                        end = Offset(w, y),
-                        strokeWidth = 1f
-                    )
-                    y += 4f
-                }
-            }
+            AvtCrtOverlay(intensityPercent = avtState.crtIntensity)
         }
 
         // Toast pill
@@ -815,3 +832,119 @@ fun LauncherAppIcon(
         onClick = null
     )
 }
+
+@Composable
+private fun AvtCrtOverlay(intensityPercent: Int) {
+    val t = (intensityPercent.coerceIn(10, 100) / 100f)
+    val infiniteTransition = rememberInfiniteTransition(label = "avtCrt")
+    val sweepProgress by infiniteTransition.animateFloat(
+        initialValue = -0.18f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "crtSweep"
+    )
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        // 1. Horizontal dark scanlines + faint warm amber phosphor sub-line
+        val lineStep = 6f
+        val darkAlpha = (0.14f + t * 0.34f).coerceIn(0f, 0.56f)
+        val amberAlpha = (0.015f + t * 0.045f).coerceIn(0f, 0.09f)
+        val darkLineColor = Color.Black.copy(alpha = darkAlpha)
+        val amberLineColor = AvtColors.Amber.copy(alpha = amberAlpha)
+        var y = 0f
+        while (y < h) {
+            drawLine(
+                color = darkLineColor,
+                start = Offset(0f, y),
+                end = Offset(w, y),
+                strokeWidth = 2f
+            )
+            drawLine(
+                color = amberLineColor,
+                start = Offset(0f, y + 2f),
+                end = Offset(w, y + 2f),
+                strokeWidth = 1f
+            )
+            y += lineStep
+        }
+
+        // 2. Subtle vertical phosphor aperture grille
+        if (t >= 0.25f) {
+            val grilleColor = AvtColors.AmberBright.copy(alpha = (t * 0.04f).coerceIn(0f, 0.055f))
+            val colStep = 9f
+            var x = 0f
+            while (x < w) {
+                drawLine(
+                    color = grilleColor,
+                    start = Offset(x, 0f),
+                    end = Offset(x, h),
+                    strokeWidth = 1f
+                )
+                x += colStep
+            }
+        }
+
+        // 3. Slow rolling CRT refresh sweep band
+        val bandHeight = h * 0.16f
+        val bandTop = sweepProgress * h - bandHeight / 2f
+        val sweepAlpha = (0.03f + t * 0.08f).coerceIn(0f, 0.14f)
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    AvtColors.Amber.copy(alpha = sweepAlpha * 0.55f),
+                    AvtColors.Cream.copy(alpha = sweepAlpha),
+                    AvtColors.Amber.copy(alpha = sweepAlpha * 0.45f),
+                    Color.Transparent
+                ),
+                startY = bandTop,
+                endY = bandTop + bandHeight
+            ),
+            topLeft = Offset(0f, bandTop),
+            size = Size(w, bandHeight)
+        )
+
+        // 4. Curved tube radial vignette darkening corners
+        val maxDim = maxOf(w, h)
+        drawRect(
+            brush = Brush.radialGradient(
+                0.0f to Color.Transparent,
+                0.46f to Color.Transparent,
+                0.78f to Color(0xFF0C0703).copy(alpha = 0.22f + t * 0.26f),
+                1.0f to Color(0xFF060301).copy(alpha = 0.40f + t * 0.46f),
+                center = Offset(w / 2f, h / 2f),
+                radius = maxDim * 0.66f
+            ),
+            size = size
+        )
+
+        // 5. Soft warm amber bezel edge sheen
+        val edgeAlpha = (0.04f + t * 0.12f).coerceIn(0f, 0.18f)
+        val edgeColor = AvtColors.Amber.copy(alpha = edgeAlpha)
+        val edgeWidth = 22f
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(edgeColor, Color.Transparent),
+                startX = 0f,
+                endX = edgeWidth
+            ),
+            size = Size(edgeWidth, h)
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, edgeColor),
+                startX = w - edgeWidth,
+                endX = w
+            ),
+            topLeft = Offset(w - edgeWidth, 0f),
+            size = Size(edgeWidth, h)
+        )
+    }
+}
+

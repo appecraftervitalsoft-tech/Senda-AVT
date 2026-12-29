@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BatteryFull,
+  Bell,
   Check,
   GitBranch,
   LayoutGrid,
@@ -22,7 +23,9 @@ import { SacredTimelineCanvas } from './components/SacredTimelineCanvas';
 import { SettingsPanel } from './components/SettingsPanel';
 import {
   getInitialState,
-  MISS_MINUTES_QUOTES,
+  getMissMinutesQuoteForHour,
+  parseTimeToMinutes,
+  resolveMissTimeState,
   sortBranchesByTime,
   WALLPAPER_OPTIONS,
 } from './data/defaults';
@@ -158,9 +161,10 @@ export default function App() {
   const [secondsLeft, setSecondsLeft] = useState(FOCUS_PRESETS[0].minutes * 60);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
 
-  // Toast feedback
+  // Toast feedback & reminder tracking
   const [toast, setToast] = useState<string | null>(null);
   const toastTimeoutRef = useRef<number | null>(null);
+  const notifiedRemindersRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -276,6 +280,40 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [isTimerRunning, selectedPreset, state.settings.soundEnabled, showToast, flashMissReaction]);
 
+  // 15-minute task reminder checker (web preview notifications + Miss Minutes alert)
+  useEffect(() => {
+    const checkReminders = () => {
+      const now = new Date();
+      const nowMinutes = now.getHours() * 60 + now.getMinutes();
+      const dateTag = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      for (const branch of state.branches) {
+        if (branch.completed || !branch.notifyBefore15) continue;
+        const targetMinutes = parseTimeToMinutes(branch.time);
+        const reminderMinutes = (targetMinutes - 15 + 1440) % 1440;
+        if (nowMinutes !== reminderMinutes) continue;
+        const key = `${dateTag}:${branch.id}:${branch.time}`;
+        if (notifiedRemindersRef.current.has(key)) continue;
+        notifiedRemindersRef.current.add(key);
+
+        playCompleteBell(state.settings.soundEnabled);
+        showToast(`En 15 min: ${branch.title}`);
+        flashMissReaction('alert', `En 15 min: ${branch.title} (${branch.time})`, 5200);
+        if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+          try {
+            new Notification('Senda AVT · Recordatorio', {
+              body: `${branch.title} (${branch.time}) — en 15 minutos`,
+            });
+          } catch {
+            // Ignore notification errors inside sandboxed iframes
+          }
+        }
+      }
+    };
+    checkReminders();
+    const id = window.setInterval(checkReminders, 20_000);
+    return () => window.clearInterval(id);
+  }, [state.branches, state.settings.soundEnabled, showToast, flashMissReaction]);
+
   // Launch shortcut via anchor element
   const handleLaunchApp = useCallback(
     (app: LauncherApp) => {
@@ -337,11 +375,15 @@ export default function App() {
 
   const handleMissInteract = () => {
     playMissChime(state.settings.soundEnabled);
+    const hour = currentTime.getHours();
+    const timeState = resolveMissTimeState(hour);
     if (missTapCount === 0) {
       if (!liveWeather) fetchLiveWeather();
-      flashMissReaction('speaking', formatMissWeather(liveWeather), 5000);
+      const baseReport = formatMissWeather(liveWeather);
+      const report = timeState === 'asleep' ? `Zzz... ${baseReport}` : baseReport;
+      flashMissReaction('speaking', report, 5000);
     } else {
-      const nextQuote = MISS_MINUTES_QUOTES[quoteIndex % MISS_MINUTES_QUOTES.length];
+      const nextQuote = getMissMinutesQuoteForHour(hour, quoteIndex);
       setQuoteIndex((i) => i + 1);
       flashMissReaction('speaking', nextQuote, 4200);
     }
@@ -496,6 +538,12 @@ export default function App() {
       ...current,
       branches: sortBranchesByTime([...current.branches, newBranch]),
     }));
+    if (data.notifyBefore15) {
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => {});
+      }
+      showToast('Aviso 15 min antes activado');
+    }
   };
 
   const handleDeleteBranch = (id: string) => {
@@ -597,8 +645,15 @@ export default function App() {
   );
   const formattedDate = formatSpanishDate(currentTime);
 
+  const crtRatio = state.settings.crtEffect
+    ? Math.max(0.1, Math.min(1, (state.settings.crtIntensity ?? 60) / 100))
+    : 0;
+
   return (
-    <div className="relative min-h-screen bg-[#120D08] text-[#F5DFBC]">
+    <div
+      className="relative min-h-screen bg-[#120D08] text-[#F5DFBC]"
+      style={{ '--crt-glow': String(0.18 + crtRatio * 0.56) } as React.CSSProperties}
+    >
       {/* Selected AVT Wallpaper */}
       {wallpaperUrl ? (
         <div
@@ -619,12 +674,29 @@ export default function App() {
         className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#120D08]/78 via-[#120D08]/68 to-[#120D08]/92"
       />
 
-      {/* Toggleable CRT Scanlines & Vignette */}
+      {/* Toggleable Amber CRT Monitor Overlay (scaled by crtIntensity) */}
       {state.settings.crtEffect && (
-        <>
-          <div aria-hidden="true" className="crt-scanlines pointer-events-none fixed inset-0 z-30 opacity-32" />
-          <div aria-hidden="true" className="crt-vignette pointer-events-none fixed inset-0 z-30" />
-        </>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-30 overflow-hidden"
+        >
+          <div
+            className="crt-scanlines absolute inset-0"
+            style={{ opacity: 0.25 + crtRatio * 0.72 }}
+          />
+          <div
+            className="crt-grille absolute inset-0"
+            style={{ opacity: crtRatio * 0.65 }}
+          />
+          <div
+            className="crt-sweep absolute inset-x-0 top-0 h-44"
+            style={{ opacity: 0.18 + crtRatio * 0.62 }}
+          />
+          <div
+            className="crt-vignette absolute inset-0"
+            style={{ opacity: 0.28 + crtRatio * 0.72 }}
+          />
+        </div>
       )}
 
       {/* Minimal Android Status Strip + Top Bar */}
@@ -786,6 +858,7 @@ export default function App() {
                   mood={missMood}
                   size="hero"
                   weatherVibe={liveWeather?.vibe ?? 'neutral'}
+                  timeState={resolveMissTimeState(currentTime.getHours())}
                   onInteract={handleMissInteract}
                 />
               </section>
@@ -943,19 +1016,31 @@ export default function App() {
                       key={branch.id}
                       className="flex items-center justify-between gap-3 py-2"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <span className="font-mono text-xs text-[#F4A340] shrink-0">
                           {branch.time}
                         </span>
+                        {branch.notifyBefore15 && (
+                          <Bell
+                            className="h-3.5 w-3.5 shrink-0 text-[#C9A25E]"
+                            aria-label="Recordatorio 15 min antes"
+                          />
+                        )}
                         <span className="truncate text-sm text-[#F5DFBC]">{branch.title}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleToggleBranch(branch.id)}
                         aria-label={`Completar ${branch.title}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm text-[#C9A25E] hover:bg-[#2A1F14] hover:text-[#F4A340]"
+                        className="group flex h-8 w-8 shrink-0 items-center justify-center rounded-sm hover:bg-[#2A1F14]"
                       >
-                        <Check className="h-4 w-4" />
+                        <span
+                          className={`block h-5 w-5 rounded-[4px] border-[1.5px] transition-colors ${
+                            branch.priority === 'alta'
+                              ? 'border-[#D95335] group-hover:bg-[#D95335]/15'
+                              : 'border-[#C9A25E]/80 group-hover:border-[#F4A340] group-hover:bg-[#F4A340]/12'
+                          }`}
+                        />
                       </button>
                     </div>
                   ))}

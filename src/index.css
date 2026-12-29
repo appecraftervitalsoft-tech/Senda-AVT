@@ -40,24 +40,63 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle mid-century amber CRT overlay — toggled via Settings */
+/* Mid-century amber CRT monitor overlay — toggled & scaled via Settings */
 .crt-scanlines {
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      rgba(18, 13, 8, 0.22) 0px,
-      rgba(18, 13, 8, 0.22) 1px,
-      transparent 1px,
-      transparent 3px
-    );
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.58) 0px,
+    rgba(0, 0, 0, 0.58) 1px,
+    rgba(232, 133, 40, 0.08) 1px,
+    rgba(232, 133, 40, 0.08) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.crt-grille {
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(255, 160, 64, 0.06) 0px,
+    rgba(255, 160, 64, 0.06) 1px,
+    transparent 1px,
+    transparent 3px,
+    rgba(0, 0, 0, 0.14) 3px,
+    rgba(0, 0, 0, 0.14) 4px
+  );
+}
+
+@keyframes crt-sweep-move {
+  0% {
+    transform: translateY(-20%);
+  }
+  100% {
+    transform: translateY(120%);
+  }
+}
+
+.crt-sweep {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(244, 163, 64, 0.06) 35%,
+    rgba(255, 200, 120, 0.14) 50%,
+    rgba(244, 163, 64, 0.05) 65%,
+    transparent 100%
+  );
+  animation: crt-sweep-move 7.5s linear infinite;
+  will-change: transform;
 }
 
 .crt-vignette {
   background: radial-gradient(
     ellipse at center,
-    transparent 52%,
-    rgba(10, 6, 3, 0.52) 100%
+    transparent 40%,
+    rgba(12, 7, 3, 0.42) 74%,
+    rgba(6, 3, 1, 0.88) 100%
   );
+  box-shadow:
+    inset 0 0 48px rgba(232, 133, 40, 0.16),
+    inset 0 0 110px rgba(0, 0, 0, 0.62);
 }
 
 .avl-grid-lines {
@@ -67,9 +106,11 @@ body {
   background-size: 40px 40px;
 }
 
-/* Subtle amber phosphor text glow for primary display numerals */
+/* Amber phosphor text glow for primary display numerals */
 .amber-phosphor {
-  text-shadow: 0 0 18px rgba(232, 133, 40, 0.3);
+  text-shadow:
+    0 0 16px rgba(232, 133, 40, var(--crt-glow, 0.32)),
+    0 0 34px rgba(232, 133, 40, calc(var(--crt-glow, 0.32) * 0.55));
 }
 
 /* Delicate compositor-only animations respecting reduced motion */
@@ -241,6 +282,24 @@ body {
   animation: mm-shiver 0.28s ease-in-out infinite;
 }
 
+@keyframes mm-zzz-float {
+  0% {
+    transform: translate(0px, 6px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate(8px, -18px);
+    opacity: 0;
+  }
+}
+
+.animate-mm-zzz {
+  animation: mm-zzz-float 2.8s ease-in-out infinite;
+}
+
 /* Refined AVT Android squircle icon bezel */
 .avt-icon-tile {
   background: linear-gradient(155deg, #2B1F13 0%, #16100A 100%);
@@ -265,7 +324,9 @@ body {
   .animate-mm-rain,
   .animate-mm-snow,
   .animate-mm-lightning,
-  .animate-mm-shiver {
+  .animate-mm-shiver,
+  .animate-mm-zzz,
+  .crt-sweep {
     animation: none;
   }
 }

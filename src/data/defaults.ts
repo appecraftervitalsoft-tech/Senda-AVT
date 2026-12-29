@@ -252,6 +252,7 @@ export const DEFAULT_BRANCHES: TimelineBranch[] = [
 
 export const DEFAULT_SETTINGS: TerminalSettings = {
   crtEffect: true,
+  crtIntensity: 60,
   wallpaperChoice: 'atrio',
   wallpaperOpacity: 28,
   use24HourClock: true,
@@ -319,5 +320,70 @@ export function getTimeGreeting(date: Date): string {
   const hour = date.getHours();
   if (hour >= 5 && hour < 12) return 'Buenos días... ¿ya procrastinando tan temprano?';
   if (hour >= 12 && hour < 19) return 'Buenas tardes. Tus pendientes siguen esperando.';
+  if (hour === 22) return 'Pasan las 22... me está pesando el minutero.';
+  if (hour >= 23 || hour < 5) return 'Zzz... ¿qué haces despierto a esta hora?';
   return 'Buenas noches. Ya deberías soltar la pantalla.';
+}
+
+export function resolveMissTimeState(
+  hour: number
+): 'morning' | 'afternoon' | 'evening' | 'sleepy' | 'asleep' {
+  if (hour === 22) return 'sleepy';
+  if (hour >= 23 || hour < 7) return 'asleep';
+  if (hour >= 7 && hour <= 11) return 'morning';
+  if (hour >= 12 && hour <= 18) return 'afternoon';
+  return 'evening';
+}
+
+const MISS_MORNING_QUOTES = [
+  'Buenos días... ¿ya procrastinando tan temprano?',
+  'Arranca la jornada, cariño. El café solo no alcanza.',
+  'Primer vistazo al cel del día... qué original.',
+  'Tus divergencias mañaneras te están mirando.',
+  'Antes de perder la mañana, haz una cosa útil.',
+];
+
+const MISS_AFTERNOON_QUOTES = [
+  'Media jornada y todavía scrolleando... fascinante.',
+  '¿Pausa de «cinco minutos» otra vez? Te vigilo.',
+  'La tarde vuela cuando miras la pantalla sin rumbo.',
+  'Tu yo del futuro te va a regañar por esto.',
+  'Suelta el teléfono un rato y termina esa pendiente.',
+];
+
+const MISS_EVENING_QUOTES = [
+  'Ya cae la noche. Hora de ir cerrando el día.',
+  '¿Sigues revisando apps? No hay nada nuevo ahí.',
+  'Las últimas horas son para descansar, no para scrollear.',
+  'Cierra las tareas que queden y apaga el ruido.',
+];
+
+const MISS_SLEEPY_QUOTES = [
+  'Pasan las 22... me está pesando el minutero.',
+  '*Bostezo*... ya deberías ir soltando el cel.',
+  'A esta hora ni yo puedo mantener los ojos abiertos.',
+  'Un rato más y me apago hasta mañana.',
+  'Deja de mirar la pantalla antes de que me quede dormida.',
+];
+
+const MISS_ASLEEP_QUOTES = [
+  'Zzz... ¡hey! Estaba durmiendo. Vuelve a la cama.',
+  'Mmmh... ¿qué haces despierto a esta hora?',
+  'A dormir, cariño. Ya te hablo mañana temprano.',
+  '*Bostezo largo*... incluso la AVT cierra a las 23.',
+];
+
+export function getMissMinutesQuoteForHour(hour: number, index: number): string {
+  const state = resolveMissTimeState(hour);
+  const pool =
+    state === 'morning'
+      ? [...MISS_MORNING_QUOTES, ...MISS_MINUTES_QUOTES.slice(0, 3)]
+      : state === 'afternoon'
+      ? [...MISS_AFTERNOON_QUOTES, ...MISS_MINUTES_QUOTES.slice(3, 6)]
+      : state === 'evening'
+      ? [...MISS_EVENING_QUOTES, ...MISS_MINUTES_QUOTES.slice(-3)]
+      : state === 'sleepy'
+      ? MISS_SLEEPY_QUOTES
+      : MISS_ASLEEP_QUOTES;
+  return pool[index % pool.length];
 }

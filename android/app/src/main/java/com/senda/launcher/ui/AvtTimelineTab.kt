@@ -47,12 +47,13 @@ import androidx.compose.ui.unit.sp
 fun AvtTimelineTab(
     branches: List<AvtBranch>,
     onToggleBranch: (String) -> Unit,
-    onAddBranch: (title: String, time: String, priority: String) -> Unit,
+    onAddBranch: (title: String, time: String, priority: String, notifyBefore15: Boolean) -> Unit,
     onDeleteBranch: (String) -> Unit
 ) {
     var titleDraft by remember { mutableStateOf("") }
     var timeDraft by remember { mutableStateOf("14:00") }
     var priorityDraft by remember { mutableStateOf("media") }
+    var notifyDraft by remember { mutableStateOf(false) }
     val sortedBranches = remember(branches) { sortBranchesByTime(branches) }
     val scroll = rememberScrollState()
 
@@ -230,8 +231,9 @@ fun AvtTimelineTab(
                         .clickable {
                             val clean = titleDraft.trim()
                             if (clean.isNotEmpty()) {
-                                onAddBranch(clean, timeDraft.trim().ifEmpty { "12:00" }, priorityDraft)
+                                onAddBranch(clean, timeDraft.trim().ifEmpty { "12:00" }, priorityDraft, notifyDraft)
                                 titleDraft = ""
+                                notifyDraft = false
                             }
                         }
                         .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -241,6 +243,43 @@ fun AvtTimelineTab(
                     AvtPlusIcon(tint = AvtColors.Background, size = 14.dp)
                     Text(text = "Añadir", color = AvtColors.Background, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
+            }
+
+            // Reminder toggle: 15 minutes before task time
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { notifyDraft = !notifyDraft }
+                    .padding(vertical = 4.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(if (notifyDraft) AvtColors.Amber else Color.Transparent)
+                        .border(
+                            1.2.dp,
+                            if (notifyDraft) AvtColors.Amber else AvtColors.Gold,
+                            RoundedCornerShape(4.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (notifyDraft) {
+                        AvtCheckIcon(tint = AvtColors.Background, size = 12.dp)
+                    }
+                }
+                AvtBellIcon(
+                    tint = if (notifyDraft) AvtColors.AmberBright else AvtColors.Muted,
+                    size = 14.dp
+                )
+                Text(
+                    text = "Notificar 15 min antes",
+                    color = if (notifyDraft) AvtColors.Cream else AvtColors.Muted,
+                    fontSize = 12.sp
+                )
             }
         }
 
@@ -299,6 +338,9 @@ fun AvtTimelineTab(
                                 fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace
                             )
+                            if (branch.notifyBefore15 && !branch.completed) {
+                                AvtBellIcon(tint = AvtColors.Gold.copy(alpha = 0.85f), size = 12.dp)
+                            }
                             Text(
                                 text = branch.title,
                                 color = if (branch.completed) AvtColors.Muted else AvtColors.Cream,

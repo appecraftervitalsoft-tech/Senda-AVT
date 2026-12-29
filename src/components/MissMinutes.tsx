@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MissMood } from '../types';
+import type { MissMood, MissTimeState } from '../types';
 
 export type WeatherVibe =
   | 'neutral'
@@ -15,6 +15,7 @@ interface MissMinutesProps {
   mood: MissMood;
   size?: 'hero' | 'compact';
   weatherVibe?: WeatherVibe;
+  timeState?: MissTimeState;
   onInteract?: () => void;
 }
 
@@ -58,8 +59,11 @@ export function MissMinutes({
   mood,
   size = 'hero',
   weatherVibe = 'neutral',
+  timeState = 'afternoon',
   onInteract,
 }: MissMinutesProps) {
+  const isAsleep = timeState === 'asleep' && mood !== 'speaking';
+  const isSleepy = timeState === 'sleepy' || (timeState === 'asleep' && mood === 'speaking');
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
   const [isBlinking, setIsBlinking] = useState(false);
@@ -123,29 +127,39 @@ export function MissMinutes({
       ? 'h-56 w-56 sm:h-64 sm:w-64 lg:h-72 lg:w-72'
       : 'h-20 w-20 sm:h-24 sm:w-24';
 
-  const eyeScaleY = isBlinking ? 0.12 : mood === 'happy' ? 0.85 : 1;
+  const eyeScaleY = isBlinking ? 0.12 : isSleepy ? 0.58 : mood === 'happy' ? 0.85 : 1;
+
+  const haloClass = isAsleep
+    ? 'bg-[#73634B]/20'
+    : isSleepy
+    ? 'bg-[#B07538]/24'
+    : HALO_BY_WEATHER[weatherVibe];
 
   return (
     <button
       type="button"
       onClick={handleClick}
       aria-label="Interactuar con Miss Minutes"
-      title="Pulsa para escuchar un mensaje de Miss Minutes"
+      title={
+        isAsleep
+          ? 'Miss Minutes está durmiendo (toca para despertarla)'
+          : 'Pulsa para escuchar un mensaje de Miss Minutes'
+      }
       className={`group relative flex cursor-pointer items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F4A340] focus-visible:ring-offset-4 focus-visible:ring-offset-[#120D08] transition-transform duration-200 ${
         bounce ? 'scale-95' : 'hover:scale-[1.03]'
       }`}
     >
-      {/* Weather-reactive phosphor halo behind the clock body */}
+      {/* Weather & time-of-day reactive phosphor halo behind the clock body */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-4 rounded-full blur-2xl transition-colors duration-500 ${HALO_BY_WEATHER[weatherVibe]}`}
+        className={`pointer-events-none absolute inset-4 rounded-full blur-2xl transition-colors duration-500 ${haloClass}`}
       />
 
       <svg
         ref={svgRef}
         viewBox="0 0 240 240"
         className={`relative z-10 ${dimensionClass} ${
-          weatherVibe === 'snow' ? 'animate-mm-shiver' : 'animate-miss-float'
+          weatherVibe === 'snow' && !isAsleep ? 'animate-mm-shiver' : 'animate-miss-float'
         } select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.5)]`}
         role="img"
         aria-label="Reloj animado Miss Minutes mostrando la hora actual"
@@ -217,8 +231,11 @@ export function MissMinutes({
           <path d="M156 211 C152 209 146 209 142 211" fill="none" strokeWidth="2.2" />
         </g>
 
-        {/* Left waving rubber-hose arm & glove */}
-        <g className="animate-miss-wave">
+        {/* Left arm (resting calmly when asleep) */}
+        <g
+          className={isAsleep ? undefined : 'animate-miss-wave'}
+          transform={isAsleep ? 'rotate(-18 52 128)' : undefined}
+        >
           <path
             d="M52 128 Q30 122 24 94"
             fill="none"
@@ -332,13 +349,19 @@ export function MissMinutes({
         </g>
 
         {/* Expressive eyebrows */}
-        <g fill="none" stroke="#241509" strokeWidth="3.2" strokeLinecap="round">
-          {mood === 'focused' ? (
+        <g
+          fill="none"
+          stroke="#241509"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          transform={isAsleep ? 'translate(0, 5)' : isSleepy ? 'translate(0, 3.5)' : undefined}
+        >
+          {mood === 'focused' && !isAsleep && !isSleepy ? (
             <>
               <path d="M84 89 Q96 85 106 91" />
               <path d="M134 91 Q144 85 156 89" />
             </>
-          ) : mood === 'alert' ? (
+          ) : mood === 'alert' && !isAsleep ? (
             <>
               <path d="M84 83 Q95 76 106 83" />
               <path d="M134 83 Q145 76 156 83" />
@@ -351,52 +374,68 @@ export function MissMinutes({
           )}
         </g>
 
-        {/* Vintage cartoon eyes with cursor-tracking pupils */}
-        <g
-          transform={`translate(96, 108) scale(1, ${eyeScaleY})`}
-          style={{ transition: 'transform 90ms ease-out' }}
-        >
-          <ellipse
-            cx="0"
-            cy="0"
-            rx="13.5"
-            ry="17"
-            fill="#FFF7E6"
-            stroke="#241509"
-            strokeWidth="3.4"
-          />
-          <g transform={`translate(${pupilOffset.x}, ${pupilOffset.y})`}>
-            <ellipse cx="0" cy="1" rx="6.2" ry="8" fill="#241509" />
-            <path d="M0 1 L5.8 -3 A6.2 8 0 0 1 5.2 2 Z" fill="#FFF7E6" />
+        {/* Eyes: closed peaceful arcs when asleep, drooping lids when sleepy, tracking when awake */}
+        {isAsleep ? (
+          <g fill="none" stroke="#241509" strokeWidth="3.6" strokeLinecap="round">
+            <path d="M84 110 Q96 120 108 110" />
+            <path d="M132 110 Q144 120 156 110" />
           </g>
-        </g>
+        ) : (
+          <>
+            <g
+              transform={`translate(96, 108) scale(1, ${eyeScaleY})`}
+              style={{ transition: 'transform 90ms ease-out' }}
+            >
+              <ellipse
+                cx="0"
+                cy="0"
+                rx="13.5"
+                ry="17"
+                fill="#FFF7E6"
+                stroke="#241509"
+                strokeWidth="3.4"
+              />
+              <g transform={`translate(${pupilOffset.x}, ${pupilOffset.y})`}>
+                <ellipse cx="0" cy="1" rx="6.2" ry="8" fill="#241509" />
+                <path d="M0 1 L5.8 -3 A6.2 8 0 0 1 5.2 2 Z" fill="#FFF7E6" />
+              </g>
+            </g>
 
-        <g
-          transform={`translate(144, 108) scale(1, ${eyeScaleY})`}
-          style={{ transition: 'transform 90ms ease-out' }}
-        >
-          <ellipse
-            cx="0"
-            cy="0"
-            rx="13.5"
-            ry="17"
-            fill="#FFF7E6"
-            stroke="#241509"
-            strokeWidth="3.4"
-          />
-          <g transform={`translate(${pupilOffset.x}, ${pupilOffset.y})`}>
-            <ellipse cx="0" cy="1" rx="6.2" ry="8" fill="#241509" />
-            <path d="M0 1 L5.8 -3 A6.2 8 0 0 1 5.2 2 Z" fill="#FFF7E6" />
-          </g>
-        </g>
+            <g
+              transform={`translate(144, 108) scale(1, ${eyeScaleY})`}
+              style={{ transition: 'transform 90ms ease-out' }}
+            >
+              <ellipse
+                cx="0"
+                cy="0"
+                rx="13.5"
+                ry="17"
+                fill="#FFF7E6"
+                stroke="#241509"
+                strokeWidth="3.4"
+              />
+              <g transform={`translate(${pupilOffset.x}, ${pupilOffset.y})`}>
+                <ellipse cx="0" cy="1" rx="6.2" ry="8" fill="#241509" />
+                <path d="M0 1 L5.8 -3 A6.2 8 0 0 1 5.2 2 Z" fill="#FFF7E6" />
+              </g>
+            </g>
 
-        {/* Cute eyelashes */}
-        <g stroke="#241509" strokeWidth="2.4" strokeLinecap="round">
-          <line x1="85" y1="96" x2="79" y2="92" />
-          <line x1="88" y1="93" x2="84" y2="88" />
-          <line x1="155" y1="96" x2="161" y2="92" />
-          <line x1="152" y1="93" x2="156" y2="88" />
-        </g>
+            {isSleepy && (
+              <g stroke="#241509" strokeWidth="3.2" strokeLinecap="round">
+                <line x1="83" y1="102" x2="109" y2="102" />
+                <line x1="131" y1="102" x2="157" y2="102" />
+              </g>
+            )}
+
+            {/* Cute eyelashes */}
+            <g stroke="#241509" strokeWidth="2.4" strokeLinecap="round">
+              <line x1="85" y1="96" x2="79" y2="92" />
+              <line x1="88" y1="93" x2="84" y2="88" />
+              <line x1="155" y1="96" x2="161" y2="92" />
+              <line x1="152" y1="93" x2="156" y2="88" />
+            </g>
+          </>
+        )}
 
         {/* Center clock pin */}
         <circle cx="120" cy="118" r="4.8" fill="#241509" />
@@ -418,6 +457,16 @@ export function MissMinutes({
             />
             <path d="M107 156 Q120 149 133 156 Q120 162 107 156 Z" fill="#E86E38" />
           </g>
+        ) : isAsleep ? (
+          <ellipse cx="120" cy="146" rx="5" ry="4" fill="#3A160B" />
+        ) : isSleepy ? (
+          <path
+            d="M106 146 Q120 142 134 146"
+            fill="none"
+            stroke="#241509"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+          />
         ) : mood === 'happy' ? (
           <g>
             <path
@@ -456,6 +505,22 @@ export function MissMinutes({
             strokeWidth="4"
             strokeLinecap="round"
           />
+        )}
+
+        {/* Floating Zzz when asleep (23:00 - 06:59) */}
+        {isAsleep && (
+          <g
+            fill="none"
+            stroke="#FFD694"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M178 60 L189 60 L178 71 L189 71" className="animate-mm-zzz" style={{ animationDelay: '0s' }} />
+            <path d="M194 44 L208 44 L194 58 L208 58" className="animate-mm-zzz" style={{ animationDelay: '-0.9s' }} />
+            <path d="M210 26 L227 26 L210 43 L227 43" className="animate-mm-zzz" style={{ animationDelay: '-1.8s' }} />
+          </g>
         )}
         {/* Foreground weather particles */}
         {(weatherVibe === 'rain' || weatherVibe === 'storm') && (

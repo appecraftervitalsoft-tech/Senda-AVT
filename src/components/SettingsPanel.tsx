@@ -165,6 +165,28 @@ export function SettingsPanel({
               checked={settings.crtEffect}
               onChange={(crtEffect) => onUpdateSettings({ crtEffect })}
             />
+            {settings.crtEffect && (
+              <div className="py-3">
+                <div className="mb-1.5 flex items-center justify-between text-xs">
+                  <span className="text-[#C9A25E]">Intensidad CRT</span>
+                  <span className="font-mono text-[#F4A340]">
+                    {settings.crtIntensity ?? 60}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={settings.crtIntensity ?? 60}
+                  onChange={(e) =>
+                    onUpdateSettings({ crtIntensity: Number(e.target.value) })
+                  }
+                  aria-label="Intensidad CRT"
+                  className="w-full accent-[#E88528]"
+                />
+              </div>
+            )}
             <SwitchRow
               label="Reloj 24 h"
               checked={settings.use24HourClock}

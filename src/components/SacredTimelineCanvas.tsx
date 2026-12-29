@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Bell, Check, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { sortBranchesByTime } from '../data/defaults';
 import type { BranchPriority, TimelineBranch } from '../types';
 
@@ -20,6 +20,7 @@ export function SacredTimelineCanvas({
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('15:00');
   const [priority, setPriority] = useState<BranchPriority>('normal');
+  const [notifyBefore15, setNotifyBefore15] = useState(false);
 
   const sortedBranches = useMemo(() => sortBranchesByTime(branches), [branches]);
   const selectedBranch = sortedBranches.find((b) => b.id === selectedId) ?? sortedBranches[0] ?? null;
@@ -35,9 +36,11 @@ export function SacredTimelineCanvas({
       time: time || '12:00',
       note: '',
       priority,
+      notifyBefore15,
     });
     setTitle('');
     setPriority('normal');
+    setNotifyBefore15(false);
   };
 
   return (
@@ -236,41 +239,53 @@ export function SacredTimelineCanvas({
       {/* Quick Inline Add Bar */}
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col gap-2 sm:flex-row sm:items-center"
+        className="space-y-2"
       >
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Nueva tarea..."
-          aria-label="Nueva tarea"
-          className="h-10 flex-1 rounded-sm border border-[#DAAF72]/25 bg-[#18120B] px-3 text-sm text-[#F5DFBC] placeholder:text-[#8A704E] focus:border-[#E88528] focus:outline-none"
-        />
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <input
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            aria-label="Hora"
-            className="h-10 rounded-sm border border-[#DAAF72]/25 bg-[#18120B] px-2.5 font-mono text-xs text-[#F5DFBC] focus:border-[#E88528] focus:outline-none"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Nueva tarea..."
+            aria-label="Nueva tarea"
+            className="h-10 flex-1 rounded-sm border border-[#DAAF72]/25 bg-[#18120B] px-3 text-sm text-[#F5DFBC] placeholder:text-[#8A704E] focus:border-[#E88528] focus:outline-none"
           />
-          <select
-            value={priority}
-            onChange={(e) => setPriority(e.target.value as BranchPriority)}
-            aria-label="Prioridad"
-            className="h-10 rounded-sm border border-[#DAAF72]/25 bg-[#18120B] px-2.5 text-xs text-[#F5DFBC] focus:border-[#E88528] focus:outline-none"
-          >
-            <option value="normal">Normal</option>
-            <option value="alta">Alta</option>
-          </select>
-          <button
-            type="submit"
-            className="inline-flex h-10 items-center gap-1 rounded-sm bg-[#E88528] px-4 text-xs font-semibold text-[#120D08] hover:bg-[#F4A340] whitespace-nowrap shrink-0"
-          >
-            <Plus className="h-4 w-4" />
-            Añadir
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              aria-label="Hora"
+              className="h-10 rounded-sm border border-[#DAAF72]/25 bg-[#18120B] px-2.5 font-mono text-xs text-[#F5DFBC] focus:border-[#E88528] focus:outline-none"
+            />
+            <select
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as BranchPriority)}
+              aria-label="Prioridad"
+              className="h-10 rounded-sm border border-[#DAAF72]/25 bg-[#18120B] px-2.5 text-xs text-[#F5DFBC] focus:border-[#E88528] focus:outline-none"
+            >
+              <option value="normal">Normal</option>
+              <option value="alta">Alta</option>
+            </select>
+            <button
+              type="submit"
+              className="inline-flex h-10 items-center gap-1 rounded-sm bg-[#E88528] px-4 text-xs font-semibold text-[#120D08] hover:bg-[#F4A340] whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              Añadir
+            </button>
+          </div>
         </div>
+        <label className="inline-flex cursor-pointer items-center gap-2 px-1 text-xs text-[#BFA075] hover:text-[#F5DFBC]">
+          <input
+            type="checkbox"
+            checked={notifyBefore15}
+            onChange={(e) => setNotifyBefore15(e.target.checked)}
+            className="h-4 w-4 accent-[#E88528]"
+          />
+          <Bell className="h-3.5 w-3.5 text-[#F4A340]" aria-hidden="true" />
+          Notificar 15 min antes
+        </label>
       </form>
 
       {/* Clean Task Rows */}
@@ -300,6 +315,9 @@ export function SacredTimelineCanvas({
                 >
                   {branch.time}
                 </span>
+                {branch.notifyBefore15 && !branch.completed && (
+                  <Bell className="h-3 w-3 shrink-0 text-[#C9A25E]" aria-label="Aviso 15 min antes" />
+                )}
                 <span
                   className={`truncate text-sm ${
                     branch.completed ? 'text-[#9B805E] line-through' : 'text-[#F5DFBC]'
@@ -314,11 +332,19 @@ export function SacredTimelineCanvas({
                   type="button"
                   onClick={() => onToggleBranch(branch.id)}
                   aria-label="Cambiar estado"
-                  className={`flex h-8 w-8 items-center justify-center rounded-sm ${
-                    branch.completed ? 'text-[#F4A340]' : 'text-[#BFA075] hover:text-[#F5DFBC]'
-                  }`}
+                  className="flex h-8 w-8 items-center justify-center rounded-sm"
                 >
-                  <Check className="h-4 w-4" />
+                  <span
+                    className={`flex h-5 w-5 items-center justify-center rounded-[4px] border transition-colors ${
+                      branch.completed
+                        ? 'border-[#E88528] bg-[#E88528] text-[#120D08]'
+                        : branch.priority === 'alta'
+                        ? 'border-[#D95335] hover:bg-[#D95335]/15'
+                        : 'border-[#C9A25E]/80 hover:border-[#F4A340] hover:bg-[#E88528]/15'
+                    }`}
+                  >
+                    {branch.completed && <Check className="h-3.5 w-3.5" />}
+                  </span>
                 </button>
                 <button
                   type="button"

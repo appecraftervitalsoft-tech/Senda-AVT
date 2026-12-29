@@ -56,9 +56,26 @@ data class AvtBranch(
     val time: String,
     val priority: String = "media",
     val completed: Boolean = false,
+    val notifyBefore15: Boolean = false,
     val position: Int = 50,
     val offset: Float = 0.8f
 )
+
+enum class AvtMissTimeState {
+    MORNING,
+    AFTERNOON,
+    EVENING,
+    SLEEPY,
+    ASLEEP
+}
+
+fun resolveMissTimeState(hour: Int): AvtMissTimeState = when {
+    hour == 22 -> AvtMissTimeState.SLEEPY
+    hour >= 23 || hour < 7 -> AvtMissTimeState.ASLEEP
+    hour in 7..11 -> AvtMissTimeState.MORNING
+    hour in 12..18 -> AvtMissTimeState.AFTERNOON
+    else -> AvtMissTimeState.EVENING
+}
 
 data class AvtNote(
     val id: String,
@@ -116,6 +133,7 @@ data class AvtPrefsState(
     val wallpaper: AvtWallpaper = AvtWallpaper.CORREDOR,
     val wallpaperOpacity: Int = 58,
     val crtEffect: Boolean = true,
+    val crtIntensity: Int = 60,
     val showMissMinutes: Boolean = true,
     val monochromeIcons: Boolean = true,
     val previewVectorIcons: Boolean = true,
@@ -196,6 +214,7 @@ object AvtStore {
                                 time = b.optString("time", "12:00"),
                                 priority = b.optString("priority", "media"),
                                 completed = b.optBoolean("completed", false),
+                                notifyBefore15 = b.optBoolean("notifyBefore15", false),
                                 position = b.optInt("position", 50),
                                 offset = b.optDouble("offset", 0.8).toFloat()
                             )
@@ -226,6 +245,7 @@ object AvtStore {
                 wallpaper = AvtWallpaper.fromId(obj.optString("wallpaper", "corridor")),
                 wallpaperOpacity = obj.optInt("wallpaperOpacity", 58).coerceIn(15, 100),
                 crtEffect = obj.optBoolean("crtEffect", true),
+                crtIntensity = obj.optInt("crtIntensity", 60).coerceIn(10, 100),
                 showMissMinutes = obj.optBoolean("showMissMinutes", true),
                 monochromeIcons = obj.optBoolean("monochromeIcons", true),
                 previewVectorIcons = obj.optBoolean("previewVectorIcons", true),
@@ -255,6 +275,7 @@ object AvtStore {
                         .put("time", b.time)
                         .put("priority", b.priority)
                         .put("completed", b.completed)
+                        .put("notifyBefore15", b.notifyBefore15)
                         .put("position", b.position)
                         .put("offset", b.offset.toDouble())
                 )
@@ -272,6 +293,7 @@ object AvtStore {
                 .put("wallpaper", state.wallpaper.id)
                 .put("wallpaperOpacity", state.wallpaperOpacity)
                 .put("crtEffect", state.crtEffect)
+                .put("crtIntensity", state.crtIntensity)
                 .put("showMissMinutes", state.showMissMinutes)
                 .put("monochromeIcons", state.monochromeIcons)
                 .put("previewVectorIcons", state.previewVectorIcons)
@@ -304,3 +326,52 @@ val MISS_MINUTES_QUOTES = listOf(
     "Vigilo el reloj por ti. Y no estoy impresionada.",
     "Deja el teléfono un rato, antes de que te reinicie el día."
 )
+
+private val MISS_MORNING_QUOTES = listOf(
+    "Buenos días... ¿ya procrastinando tan temprano?",
+    "Arranca la jornada, cariño. El café solo no alcanza.",
+    "Primer vistazo al cel del día... qué original.",
+    "Tus divergencias mañaneras te están mirando.",
+    "Antes de perder la mañana, haz una cosa útil."
+)
+
+private val MISS_AFTERNOON_QUOTES = listOf(
+    "Media jornada y todavía scrolleando... fascinante.",
+    "¿Pausa de «cinco minutos» otra vez? Te vigilo.",
+    "La tarde vuela cuando miras la pantalla sin rumbo.",
+    "Tu yo del futuro te va a regañar por esto.",
+    "Suelta el teléfono un rato y termina esa pendiente."
+)
+
+private val MISS_EVENING_QUOTES = listOf(
+    "Ya cae la noche. Hora de ir cerrando el día.",
+    "¿Sigues revisando apps? No hay nada nuevo ahí.",
+    "Las últimas horas son para descansar, no para scrollear.",
+    "Cierra las tareas que queden y apaga el ruido."
+)
+
+private val MISS_SLEEPY_QUOTES = listOf(
+    "Pasan las 22... me está pesando el minutero.",
+    "*Bostezo*... ya deberías ir soltando el cel.",
+    "A esta hora ni yo puedo mantener los ojos abiertos.",
+    "Un rato más y me apago hasta mañana.",
+    "Deja de mirar la pantalla antes de que me quede dormida."
+)
+
+private val MISS_ASLEEP_QUOTES = listOf(
+    "Zzz... ¡hey! Estaba durmiendo. Vuelve a la cama.",
+    "Mmmh... ¿qué haces despierto a esta hora?",
+    "A dormir, cariño. Ya te hablo mañana temprano.",
+    "*Bostezo largo*... incluso la AVT cierra a las 23."
+)
+
+fun getMissMinutesQuoteForHour(hour: Int, index: Int): String {
+    val pool = when (resolveMissTimeState(hour)) {
+        AvtMissTimeState.MORNING -> MISS_MORNING_QUOTES + MISS_MINUTES_QUOTES.take(3)
+        AvtMissTimeState.AFTERNOON -> MISS_AFTERNOON_QUOTES + MISS_MINUTES_QUOTES.drop(3).take(3)
+        AvtMissTimeState.EVENING -> MISS_EVENING_QUOTES + MISS_MINUTES_QUOTES.takeLast(3)
+        AvtMissTimeState.SLEEPY -> MISS_SLEEPY_QUOTES
+        AvtMissTimeState.ASLEEP -> MISS_ASLEEP_QUOTES
+    }
+    return pool[index % pool.size]
+}

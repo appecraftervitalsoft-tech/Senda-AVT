@@ -57,6 +57,7 @@ export interface TimelineBranch {
   note: string;
   priority: BranchPriority;
   completed: boolean;
+  notifyBefore15?: boolean;
   position: number;
   offset: number;
 }
@@ -81,6 +82,7 @@ export interface AppCard {
 
 export interface TerminalSettings {
   crtEffect: boolean;
+  crtIntensity: number;
   wallpaperChoice: WallpaperChoice;
   wallpaperOpacity: number;
   use24HourClock: boolean;
@@ -91,6 +93,8 @@ export interface TerminalSettings {
 }
 
 export type MissMood = 'idle' | 'happy' | 'speaking' | 'focused' | 'alert';
+
+export type MissTimeState = 'morning' | 'afternoon' | 'evening' | 'sleepy' | 'asleep';
 
 export interface AppState {
   apps: LauncherApp[];

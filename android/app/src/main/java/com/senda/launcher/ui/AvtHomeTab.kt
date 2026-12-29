@@ -69,6 +69,7 @@ fun AvtHomeTab(
     monochromeIcons: Boolean,
     useVectorIcons: Boolean = false,
     weatherVibe: AvtWeatherVibe = AvtWeatherVibe.NEUTRAL,
+    missTimeState: AvtMissTimeState = AvtMissTimeState.AFTERNOON,
     missBubble: String?,
     onMissClick: () -> Unit,
     onOpenAppsTab: () -> Unit,
@@ -224,6 +225,7 @@ fun AvtHomeTab(
                         size = 176.dp,
                         speaking = missBubble != null,
                         weatherVibe = weatherVibe,
+                        timeState = missTimeState,
                         onClick = onMissClick
                     )
                     androidx.compose.animation.AnimatedVisibility(
@@ -444,6 +446,9 @@ fun AvtHomeTab(
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace
                                 )
+                                if (branch.notifyBefore15) {
+                                    AvtBellIcon(tint = AvtColors.Gold.copy(alpha = 0.85f), size = 12.dp)
+                                }
                                 Text(
                                     text = branch.title,
                                     color = AvtColors.Cream,
@@ -454,12 +459,22 @@ fun AvtHomeTab(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
+                                    .size(32.dp)
                                     .clip(RoundedCornerShape(6.dp))
                                     .clickable { onToggleBranch(branch.id) },
                                 contentAlignment = Alignment.Center
                             ) {
-                                AvtCheckIcon(tint = AvtColors.Gold, size = 15.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(20.dp)
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(Color.Transparent)
+                                        .border(
+                                            width = 1.4.dp,
+                                            color = if (branch.priority == "alta") AvtColors.Alert else AvtColors.Gold,
+                                            shape = RoundedCornerShape(5.dp)
+                                        )
+                                )
                             }
                         }
                     }

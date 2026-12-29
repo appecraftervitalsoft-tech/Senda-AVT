@@ -103,6 +103,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+    private val postNotificationsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     private val systemReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             try {
@@ -478,6 +481,14 @@ class MainActivity : ComponentActivity() {
                     },
                     onRequestDefaultHome = {
                         requestDefaultHomeRole()
+                    },
+                    onRequestPostNotifications = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            try {
+                                postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } catch (_: Throwable) {
+                            }
+                        }
                     }
                 )
             }
