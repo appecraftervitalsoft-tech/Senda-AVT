@@ -3,6 +3,7 @@ import { Download, RotateCcw, Upload, Volume2 } from 'lucide-react';
 import { EMBLEM_IMAGE, WALLPAPER_OPTIONS } from '../data/defaults';
 import type { AppState, TerminalSettings, WallpaperChoice } from '../types';
 import { playMissChime } from '../utils/audio';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface SettingsPanelProps {
   settings: TerminalSettings;
@@ -96,6 +97,7 @@ export function SettingsPanel({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
+          <PWAInstallButton />
           {/* Wallpaper selector */}
           <div className="rounded-sm border border-[#DAAF72]/18 bg-[#18120B]/92 p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">

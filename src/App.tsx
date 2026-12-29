@@ -19,6 +19,7 @@ import { AppModal } from './components/AppModal';
 import { FOCUS_PRESETS, FocusConsole, type FocusPreset } from './components/FocusConsole';
 import { LauncherGrid } from './components/LauncherGrid';
 import { MissMinutes, type WeatherVibe } from './components/MissMinutes';
+import { OfflineBanner } from './components/PWAInstallButton';
 import { SacredTimelineCanvas } from './components/SacredTimelineCanvas';
 import { SettingsPanel } from './components/SettingsPanel';
 import {
@@ -1313,6 +1314,8 @@ export default function App() {
           {toast}
         </div>
       )}
+
+      <OfflineBanner />
     </div>
   );
 }

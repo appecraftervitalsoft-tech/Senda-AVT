@@ -677,9 +677,23 @@ private fun AvtDeskStation(
     onWeatherClick: () -> Unit
 ) {
     val tempUnit = if (settings.weatherFahrenheit) "°F" else "°C"
+    fun formatTemp(c: Int?): String = c?.let {
+        val v = if (settings.weatherFahrenheit) (it * 9.0 / 5.0 + 32.0).roundToInt() else it
+        "$v°"
+    } ?: "—"
+
     val tempVal = weather?.let {
         if (settings.weatherFahrenheit) (it.tempCelsius * 9.0 / 5.0 + 32.0).roundToInt() else it.tempCelsius
     }
+    val feelsText = formatTemp(weather?.feelsLikeCelsius)
+    val humidityText = weather?.humidityPercent?.let { "$it%" } ?: "—"
+    val windText = weather?.windKmh?.let { "$it km/h" } ?: "—"
+    val minMaxText = if (weather?.tempMinCelsius != null && weather.tempMaxCelsius != null) {
+        "${formatTemp(weather.tempMinCelsius)} / ${formatTemp(weather.tempMaxCelsius)}"
+    } else {
+        "—"
+    }
+    val pressureText = weather?.pressureHpa?.let { "$it hPa" } ?: "—"
 
     Column(
         modifier = Modifier
@@ -756,7 +770,7 @@ private fun AvtDeskStation(
         ) {
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.95f)
                     .clickable(onClick = onClockClick),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -778,35 +792,95 @@ private fun AvtDeskStation(
             Box(
                 modifier = Modifier
                     .width(1.dp)
-                    .fillMaxHeight(0.6f)
+                    .fillMaxHeight(0.68f)
                     .background(AvtColors.Border)
             )
             Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .clickable(onClick = onWeatherClick),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .weight(1.05f)
+                    .clickable(onClick = onWeatherClick)
+                    .padding(start = 24.dp, end = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = if (tempVal != null) "$tempVal$tempUnit" else "--°",
-                    color = AvtColors.AmberBright,
-                    fontSize = 48.sp,
-                    fontFamily = FontFamily.Monospace
-                )
-                Text(
-                    text = weather?.condition ?: "Clima",
-                    color = AvtColors.Cream,
-                    fontSize = 16.sp
-                )
-                if (!weather?.city.isNullOrBlank()) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Text(
-                        text = weather?.city.orEmpty(),
-                        color = AvtColors.Muted,
-                        fontSize = 13.sp
+                        text = if (tempVal != null) "$tempVal$tempUnit" else "--°",
+                        color = AvtColors.AmberBright,
+                        fontSize = 48.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Medium
                     )
+                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                        Text(
+                            text = weather?.condition ?: "Sin datos",
+                            color = AvtColors.Cream,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        if (!weather?.city.isNullOrBlank()) {
+                            Text(
+                                text = weather?.city.orEmpty(),
+                                color = AvtColors.Muted,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Color(0x28DAAF72))
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    AvtDeskMetricCell(label = "Sensación", value = feelsText, modifier = Modifier.weight(1f))
+                    AvtDeskMetricCell(label = "Humedad", value = humidityText, modifier = Modifier.weight(1f))
+                    AvtDeskMetricCell(label = "Viento", value = windText, modifier = Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    AvtDeskMetricCell(label = "Mín / Máx", value = minMaxText, modifier = Modifier.weight(1f))
+                    AvtDeskMetricCell(label = "Presión", value = pressureText, modifier = Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AvtDeskMetricCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = label,
+            color = AvtColors.Muted,
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace
+        )
+        Text(
+            text = value,
+            color = AvtColors.Cream,
+            fontSize = 15.sp,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 

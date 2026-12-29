@@ -6,13 +6,17 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.os.Process
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import java.io.File
+import java.io.FileOutputStream
 import com.senda.launcher.classifier.AutoCategorizer
 import com.senda.launcher.model.AppCategory
 import com.senda.launcher.model.InstalledApp
@@ -48,7 +52,9 @@ class AppRepository(private val context: Context) {
                     val pkg = appInfo.packageName ?: continue
                     if (pkg == ownPackage || pkg.isBlank() || appMap.containsKey(pkg)) continue
                     val label = lai.label?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
-                    val (category, reason) = AutoCategorizer.classify(label, appInfo)
+                    val isWebApk = pkg.contains(".webapk.", ignoreCase = true) || pkg.startsWith("org.chromium.webapk")
+                    val (category, rawReason) = AutoCategorizer.classify(label, appInfo)
+                    val reason = if (isWebApk) "App web / navegador" else rawReason
                     val hideInFocus = focusMode && (category.name == "SOCIAL" || category.name == "JUEGOS")
                     appMap[pkg] = InstalledApp(
                         label = label,
@@ -77,7 +83,9 @@ class AppRepository(private val context: Context) {
                     val pkg = activityInfo.packageName ?: continue
                     if (pkg == ownPackage || pkg.isBlank() || appMap.containsKey(pkg)) continue
                     val label = info.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
-                    val (category, reason) = AutoCategorizer.classify(label, appInfo)
+                    val isWebApk = pkg.contains(".webapk.", ignoreCase = true) || pkg.startsWith("org.chromium.webapk")
+                    val (category, rawReason) = AutoCategorizer.classify(label, appInfo)
+                    val reason = if (isWebApk) "App web / navegador" else rawReason
                     val hideInFocus = focusMode && (category.name == "SOCIAL" || category.name == "JUEGOS")
                     appMap[pkg] = InstalledApp(
                         label = label,
@@ -97,8 +105,14 @@ class AppRepository(private val context: Context) {
         shortcutInfoMap.clear()
         try {
             if (launcherApps != null && launcherApps.hasShortcutHostPermission()) {
+                val queryFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED_BY_ANY_LAUNCHER
+                } else {
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED
+                }
                 val query = LauncherApps.ShortcutQuery().apply {
-                    setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED)
+                    setQueryFlags(queryFlags)
                 }
                 val pinnedShortcuts = launcherApps.getShortcuts(query, Process.myUserHandle()).orEmpty()
                 for (sc in pinnedShortcuts) {
@@ -154,6 +168,39 @@ class AppRepository(private val context: Context) {
         return sorted
     }
 
+    private fun shortcutIconFile(idKey: String): File {
+        val dir = File(context.filesDir, "shortcut_icons")
+        if (!dir.exists()) dir.mkdirs()
+        val safeName = idKey.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(120)
+        return File(dir, "$safeName.png")
+    }
+
+    fun saveShortcutIconBitmap(idKey: String, bitmap: Bitmap) {
+        try {
+            val file = shortcutIconFile(idKey)
+            FileOutputStream(file).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.PNG, 95, out)
+            }
+            synchronized(iconCache) {
+                iconCache.remove(idKey)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun loadShortcutIconBitmap(idKey: String): ImageBitmap? {
+        return try {
+            val file = shortcutIconFile(idKey)
+            if (file.exists()) {
+                BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+            } else {
+                null
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
     fun getAppIcon(packageName: String): ImageBitmap? {
         synchronized(iconCache) {
             if (iconCache.containsKey(packageName)) {
@@ -162,23 +209,29 @@ class AppRepository(private val context: Context) {
         }
         val bitmap = try {
             val shortcutInfo = shortcutInfoMap[packageName]
-            val drawable: Drawable? = if (shortcutInfo != null) {
+            if (shortcutInfo != null) {
                 val launcherApps = context.getSystemService(LauncherApps::class.java)
-                launcherApps?.getShortcutIconDrawable(
+                val drawable = launcherApps?.getShortcutIconDrawable(
                     shortcutInfo,
                     context.resources.displayMetrics.densityDpi
                 )
+                drawable?.let { drawableToBitmap(it)?.asImageBitmap() } ?: loadShortcutIconBitmap(packageName)
             } else if (packageName.startsWith("webapp:")) {
-                null
+                loadShortcutIconBitmap(packageName)
             } else if (packageName.startsWith("shortcut:")) {
-                val hostPkg = launchTargetMap[packageName]?.shortcutPackage
-                if (!hostPkg.isNullOrBlank()) context.packageManager.getApplicationIcon(hostPkg) else null
+                loadShortcutIconBitmap(packageName) ?: run {
+                    val hostPkg = launchTargetMap[packageName]?.shortcutPackage
+                    if (!hostPkg.isNullOrBlank()) {
+                        drawableToBitmap(context.packageManager.getApplicationIcon(hostPkg))?.asImageBitmap()
+                    } else null
+                }
             } else {
-                context.packageManager.getApplicationIcon(packageName)
+                drawableToBitmap(context.packageManager.getApplicationIcon(packageName))?.asImageBitmap()
             }
-            drawable?.let { drawableToBitmap(it)?.asImageBitmap() }
         } catch (_: Throwable) {
-            null
+            if (packageName.startsWith("webapp:") || packageName.startsWith("shortcut:")) {
+                loadShortcutIconBitmap(packageName)
+            } else null
         }
         synchronized(iconCache) {
             iconCache[packageName] = bitmap

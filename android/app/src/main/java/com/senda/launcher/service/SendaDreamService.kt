@@ -206,21 +206,32 @@ class SendaDreamService : DreamService() {
                 }
 
                 // Métricas inferiores
-                val metricsY = centerY + dp(66f)
+                val metricsY = centerY + dp(58f)
                 val feelsValue = wx?.feelsLikeCelsius?.let {
                     if (settings.weatherFahrenheit) "${(it * 9.0 / 5.0 + 32.0).roundToInt()}°" else "$it°"
                 } ?: "—"
                 val humValue = wx?.humidityPercent?.let { "$it%" } ?: "—"
                 val windValue = wx?.windKmh?.let { "$it km/h" } ?: "—"
+                val minMaxValue = if (wx?.tempMinCelsius != null && wx.tempMaxCelsius != null) {
+                    val minT = if (settings.weatherFahrenheit) (wx.tempMinCelsius * 9.0 / 5.0 + 32.0).roundToInt() else wx.tempMinCelsius
+                    val maxT = if (settings.weatherFahrenheit) (wx.tempMaxCelsius * 9.0 / 5.0 + 32.0).roundToInt() else wx.tempMaxCelsius
+                    "$minT° / $maxT°"
+                } else "—"
+                val pressValue = wx?.pressureHpa?.let { "$it hPa" } ?: "—"
                 val colW = (w * 0.38f) / 3f
 
                 drawMetric(canvas, "Sensación", feelsValue, rightStartX, metricsY, fgColor, mutedColor, typeface)
                 drawMetric(canvas, "Humedad", humValue, rightStartX + colW, metricsY, fgColor, mutedColor, typeface)
                 drawMetric(canvas, "Viento", windValue, rightStartX + colW * 2f, metricsY, fgColor, mutedColor, typeface)
+
+                val metricsY2 = metricsY + dp(44f)
+                val colW2 = (w * 0.38f) / 2f
+                drawMetric(canvas, "Mín / Máx", minMaxValue, rightStartX, metricsY2, fgColor, mutedColor, typeface)
+                drawMetric(canvas, "Presión", pressValue, rightStartX + colW2, metricsY2, fgColor, mutedColor, typeface)
             } else {
                 // Diseño vertical compacto si el salvapantallas arranca en vertical
                 val cx = w * 0.50f
-                val cy = h * 0.43f
+                val cy = h * 0.41f
 
                 textPaint.typeface = lightTypeface
                 textPaint.color = fgColor
@@ -242,8 +253,24 @@ class SendaDreamService : DreamService() {
                 }
                 textPaint.color = fgColor
                 textPaint.alpha = 185
-                textPaint.textSize = sp(14f)
+                textPaint.textSize = sp(15f)
                 canvas.drawText(summary, cx, cy + dp(68f), textPaint)
+
+                if (wx != null) {
+                    val feelsP = wx.feelsLikeCelsius?.let {
+                        val v = if (settings.weatherFahrenheit) (it * 9.0 / 5.0 + 32.0).roundToInt() else it
+                        "ST $v°"
+                    }
+                    val humP = wx.humidityPercent?.let { "Hum $it%" }
+                    val windP = wx.windKmh?.let { "Viento $it km/h" }
+                    val details = listOfNotNull(feelsP, humP, windP).joinToString("  ·  ")
+                    if (details.isNotBlank()) {
+                        textPaint.color = mutedColor
+                        textPaint.alpha = 200
+                        textPaint.textSize = sp(12f)
+                        canvas.drawText(details, cx, cy + dp(94f), textPaint)
+                    }
+                }
             }
 
             // Sugerencia discreta al pie

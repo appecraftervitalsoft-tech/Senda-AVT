@@ -78,9 +78,26 @@ fun AvtAppsTab(
     val viewMode = remember(selectedViewModeId) { AvtAppsViewMode.fromId(selectedViewModeId) }
     val haptics = LocalHapticFeedback.current
 
+    val isWebApp: (InstalledApp) -> Boolean = remember {
+        { app ->
+            app.packageName.startsWith("shortcut:") ||
+                app.packageName.startsWith("webapp:") ||
+                app.packageName.contains(".webapk.", ignoreCase = true) ||
+                app.packageName.startsWith("org.chromium.webapk") ||
+                app.matchReason.contains("web", ignoreCase = true)
+        }
+    }
+
     val filters = remember(apps) {
-        val presentCats = apps.filter { !it.isHidden }.map { it.category }.distinct().sortedBy { it.ordinal }
-        listOf("Todas", "Fijadas") + presentCats.map { it.labelEs }
+        val visible = apps.filter { !it.isHidden }
+        val presentCats = visible.map { it.category }.distinct().sortedBy { it.ordinal }
+        val hasWebApps = visible.any(isWebApp)
+        buildList {
+            add("Todas")
+            add("Fijadas")
+            if (hasWebApps) add("Web")
+            addAll(presentCats.map { it.labelEs })
+        }
     }
 
     val filtered = remember(apps, searchQuery, selectedFilter) {
@@ -90,11 +107,13 @@ fun AvtAppsTab(
             val matchesFilter = when (selectedFilter) {
                 "Todas" -> true
                 "Fijadas" -> app.isPinned
+                "Web" -> isWebApp(app)
                 else -> app.category.labelEs == selectedFilter
             }
             val matchesQuery = q.isEmpty() ||
                 app.label.contains(q, ignoreCase = true) ||
-                app.category.labelEs.contains(q, ignoreCase = true)
+                app.category.labelEs.contains(q, ignoreCase = true) ||
+                (isWebApp(app) && "web".contains(q, ignoreCase = true))
             matchesFilter && matchesQuery
         }.sortedWith(compareByDescending<InstalledApp> { it.isPinned }.thenBy { it.label.lowercase() })
     }

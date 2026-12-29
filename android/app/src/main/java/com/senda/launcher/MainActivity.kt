@@ -13,6 +13,9 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.WindowManager
@@ -54,6 +57,38 @@ class MainActivity : ComponentActivity() {
     private lateinit var weatherRepository: WeatherRepository
 
     private var receiversRegistered = false
+    private var launcherCallbackRegistered = false
+    private var launcherAppsService: LauncherApps? = null
+
+    private val launcherAppsCallback = object : LauncherApps.Callback() {
+        override fun onPackageRemoved(packageName: String?, user: UserHandle?) {
+            reloadAppsList()
+        }
+
+        override fun onPackageAdded(packageName: String?, user: UserHandle?) {
+            reloadAppsList()
+        }
+
+        override fun onPackageChanged(packageName: String?, user: UserHandle?) {
+            reloadAppsList()
+        }
+
+        override fun onPackagesAvailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) {
+            reloadAppsList()
+        }
+
+        override fun onPackagesUnavailable(packageNames: Array<out String>?, user: UserHandle?, replacing: Boolean) {
+            reloadAppsList()
+        }
+
+        override fun onShortcutsChanged(
+            packageName: String,
+            shortcuts: MutableList<android.content.pm.ShortcutInfo>,
+            user: UserHandle
+        ) {
+            reloadAppsList()
+        }
+    }
 
     private var appsState by mutableStateOf<List<InstalledApp>>(emptyList())
     private var settingsState by mutableStateOf(LauncherSettings())
@@ -249,6 +284,7 @@ class MainActivity : ComponentActivity() {
                     addAction(Intent.ACTION_PACKAGE_ADDED)
                     addAction(Intent.ACTION_PACKAGE_REMOVED)
                     addAction(Intent.ACTION_PACKAGE_CHANGED)
+                    addAction(Intent.ACTION_PACKAGE_REPLACED)
                     addDataScheme("package")
                 }
                 val clockFilter = IntentFilter().apply {
@@ -257,16 +293,32 @@ class MainActivity : ComponentActivity() {
                     addAction(Intent.ACTION_TIMEZONE_CHANGED)
                     addAction(Intent.ACTION_SCREEN_OFF)
                 }
+                val shortcutFilter = IntentFilter(PinShortcutActivity.ACTION_SHORTCUT_ADDED)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     registerReceiver(systemReceiver, pkgFilter, Context.RECEIVER_EXPORTED)
                     registerReceiver(systemReceiver, clockFilter, Context.RECEIVER_EXPORTED)
+                    registerReceiver(systemReceiver, shortcutFilter, Context.RECEIVER_NOT_EXPORTED)
                 } else {
                     @Suppress("UnspecifiedRegisterReceiverFlag")
                     registerReceiver(systemReceiver, pkgFilter)
                     @Suppress("UnspecifiedRegisterReceiverFlag")
                     registerReceiver(systemReceiver, clockFilter)
+                    @Suppress("UnspecifiedRegisterReceiverFlag")
+                    registerReceiver(systemReceiver, shortcutFilter)
                 }
                 receiversRegistered = true
+            } catch (_: Throwable) {
+            }
+        }
+
+        if (!launcherCallbackRegistered) {
+            try {
+                val la = getSystemService(LauncherApps::class.java)
+                if (la != null) {
+                    launcherAppsService = la
+                    la.registerCallback(launcherAppsCallback, Handler(Looper.getMainLooper()))
+                    launcherCallbackRegistered = true
+                }
             } catch (_: Throwable) {
             }
         }
@@ -621,12 +673,18 @@ class MainActivity : ComponentActivity() {
                         val idKey = "shortcut:$scPkg:$scId"
                         val label = (sc.shortLabel ?: sc.longLabel ?: scPkg).toString().trim()
                         if (label.isNotEmpty()) {
+                            val fallbackUri = try {
+                                sc.intent?.toUri(Intent.URI_INTENT_SCHEME)
+                            } catch (_: Throwable) {
+                                null
+                            }
                             prefs.saveWebShortcut(
                                 SavedWebShortcut(
                                     idKey = idKey,
                                     label = label,
                                     shortcutPackage = scPkg,
-                                    shortcutId = scId
+                                    shortcutId = scId,
+                                    launchUri = fallbackUri
                                 )
                             )
                             reloadAppsList()
@@ -898,6 +956,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (launcherCallbackRegistered) {
+            try {
+                launcherAppsService?.unregisterCallback(launcherAppsCallback)
+            } catch (_: Throwable) {
+            }
+            launcherCallbackRegistered = false
+        }
         if (receiversRegistered) {
             try {
                 unregisterReceiver(systemReceiver)

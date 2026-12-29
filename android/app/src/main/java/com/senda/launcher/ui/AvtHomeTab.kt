@@ -610,8 +610,9 @@ fun AvtSquircleIcon(
     useVectorIcons: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
-    val vectorKey = remember(packageName, appLabel, category, useVectorIcons) {
-        if (useVectorIcons) resolveAvtIconKey(packageName, appLabel, category) else null
+    val isWebShortcut = packageName.startsWith("shortcut:") || packageName.startsWith("webapp:")
+    val vectorKey = remember(packageName, appLabel, category, useVectorIcons, isWebShortcut) {
+        if (useVectorIcons && !isWebShortcut) resolveAvtIconKey(packageName, appLabel, category) else null
     }
     val iconBitmap = remember(packageName, vectorKey) {
         if (vectorKey != null) null else loadIcon(packageName)
