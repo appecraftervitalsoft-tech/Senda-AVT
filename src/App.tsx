@@ -19,12 +19,15 @@ import { AppModal } from './components/AppModal';
 import { FOCUS_PRESETS, FocusConsole, type FocusPreset } from './components/FocusConsole';
 import { LauncherGrid } from './components/LauncherGrid';
 import { MissMinutes, type WeatherVibe } from './components/MissMinutes';
+import { NewYearFireworks } from './components/NewYearFireworks';
 import { OfflineBanner } from './components/PWAInstallButton';
 import { SacredTimelineCanvas } from './components/SacredTimelineCanvas';
 import { SettingsPanel } from './components/SettingsPanel';
 import {
   getInitialState,
   getMissMinutesQuoteForHour,
+  getNewYearQuote,
+  isNewYearCelebration,
   parseTimeToMinutes,
   resolveMissTimeState,
   sortBranchesByTime,
@@ -404,6 +407,13 @@ export default function App() {
 
   const handleMissInteract = () => {
     playMissChime(state.settings.soundEnabled);
+    if (isNewYearCelebration(currentTime)) {
+      const nextWish = getNewYearQuote(currentTime.getFullYear(), quoteIndex);
+      setQuoteIndex((i) => i + 1);
+      flashMissReaction('speaking', nextWish, 6000);
+      setMissTapCount((n) => n + 1);
+      return;
+    }
     const hour = currentTime.getHours();
     const timeState = resolveMissTimeState(hour);
     if (missTapCount === 0) {
@@ -679,6 +689,13 @@ export default function App() {
     state.settings.showSeconds
   );
   const formattedDate = formatSpanishDate(currentTime);
+  const isNewYear = isNewYearCelebration(currentTime);
+  const newYearNumber = currentTime.getFullYear();
+  const visibleMissBubble =
+    missBubble ??
+    (isNewYear
+      ? `¡Feliz Año Nuevo ${newYearNumber}! Que esta nueva línea temporal sea épica.`
+      : null);
 
   const crtRatio = state.settings.crtEffect
     ? Math.max(0.1, Math.min(1, (state.settings.crtIntensity ?? 60) / 100))
@@ -867,23 +884,31 @@ export default function App() {
               </div>
             </section>
 
+            {/* New Year Fireworks overlay (Jan 1, 00:00-00:14:59) */}
+            {isNewYear && <NewYearFireworks />}
+
             {/* 2. Miss Minutes */}
             {state.settings.showMissMinutes && (
-              <section className="relative flex flex-col items-center py-1">
-                {missBubble && (
+              <section className="relative z-20 flex flex-col items-center py-1">
+                {visibleMissBubble && (
                   <div
                     role="status"
-                    className="animate-panel-reveal mb-2 max-w-xs rounded-sm border border-[#E88528]/50 bg-[#1B140C]/95 px-3 py-1.5 text-center text-xs font-medium text-[#F5DFBC] shadow-lg"
+                    className={`animate-panel-reveal mb-2 max-w-xs rounded-sm border px-3 py-1.5 text-center text-xs font-medium shadow-lg ${
+                      isNewYear
+                        ? 'border-[#FFD580]/75 bg-[#2A190C]/95 text-[#FFF3DC]'
+                        : 'border-[#E88528]/50 bg-[#1B140C]/95 text-[#F5DFBC]'
+                    }`}
                   >
-                    {missBubble}
+                    {visibleMissBubble}
                   </div>
                 )}
                 <MissMinutes
                   currentTime={currentTime}
-                  mood={missMood}
+                  mood={isNewYear && missMood === 'idle' ? 'happy' : missMood}
                   size="hero"
                   weatherVibe={liveWeather?.vibe ?? 'neutral'}
                   timeState={resolveMissTimeState(currentTime.getHours())}
+                  celebrating={isNewYear}
                   onInteract={handleMissInteract}
                 />
               </section>

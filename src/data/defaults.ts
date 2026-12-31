@@ -387,3 +387,23 @@ export function getMissMinutesQuoteForHour(hour: number, index: number): string 
       : MISS_ASLEEP_QUOTES;
   return pool[index % pool.length];
 }
+
+export function isNewYearCelebration(date: Date): boolean {
+  return (
+    date.getMonth() === 0 &&
+    date.getDate() === 1 &&
+    date.getHours() === 0 &&
+    date.getMinutes() < 15
+  );
+}
+
+export function getNewYearQuote(year: number, index: number): string {
+  const pool = [
+    `¡Feliz Año Nuevo ${year}! Que esta nueva línea temporal sea épica.`,
+    `¡Brindemos por ${year}! Ni la AVT podría podar este festejo.`,
+    `¡Bienvenido ${year}! Cero divergencias malas, puro éxito este año.`,
+    `¡Feliz ${year}, cariño! Esta noche hasta yo dejo de regañarte.`,
+    `¡Chispas, confeti y ${year}! A cumplir tus metas en esta nueva rama.`,
+  ];
+  return pool[index % pool.length];
+}

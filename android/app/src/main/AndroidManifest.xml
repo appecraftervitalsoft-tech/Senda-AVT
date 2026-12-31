@@ -11,6 +11,10 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Recordatorios 15 min antes de tareas en Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Despertar pantalla y mostrar festejo de Año Nuevo sobre pantalla bloqueada -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="false"
@@ -79,8 +83,28 @@
             </intent-filter>
         </service>
 
+        <activity
+            android:name="com.senda.launcher.NewYearCelebrationActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
         <receiver
             android:name="com.senda.launcher.service.AvtReminderReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name="com.senda.launcher.service.AvtNewYearReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.senda.launcher.action.NEW_YEAR_CELEBRATION" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

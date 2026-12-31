@@ -44,6 +44,7 @@ import com.senda.launcher.model.LauncherSettings
 import com.senda.launcher.model.SavedWebShortcut
 import com.senda.launcher.model.WeatherInfo
 import com.senda.launcher.model.WeatherSourceMode
+import com.senda.launcher.service.AvtNewYearAlarm
 import com.senda.launcher.service.NotificationStore
 import com.senda.launcher.ui.LauncherScreen
 import com.senda.launcher.ui.SettingsScreen
@@ -253,6 +254,10 @@ class MainActivity : ComponentActivity() {
                 }
                 prefs.markSanitizedPinnedV2()
             }
+        } catch (_: Throwable) {
+        }
+        try {
+            AvtNewYearAlarm.scheduleNext(this)
         } catch (_: Throwable) {
         }
 

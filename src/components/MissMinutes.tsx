@@ -16,6 +16,7 @@ interface MissMinutesProps {
   size?: 'hero' | 'compact';
   weatherVibe?: WeatherVibe;
   timeState?: MissTimeState;
+  celebrating?: boolean;
   onInteract?: () => void;
 }
 
@@ -60,10 +61,13 @@ export function MissMinutes({
   size = 'hero',
   weatherVibe = 'neutral',
   timeState = 'afternoon',
+  celebrating = false,
   onInteract,
 }: MissMinutesProps) {
-  const isAsleep = timeState === 'asleep' && mood !== 'speaking';
-  const isSleepy = timeState === 'sleepy' || (timeState === 'asleep' && mood === 'speaking');
+  const isAsleep = !celebrating && timeState === 'asleep' && mood !== 'speaking';
+  const isSleepy =
+    !celebrating &&
+    (timeState === 'sleepy' || (timeState === 'asleep' && mood === 'speaking'));
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [pupilOffset, setPupilOffset] = useState({ x: 0, y: 0 });
   const [isBlinking, setIsBlinking] = useState(false);
@@ -129,7 +133,9 @@ export function MissMinutes({
 
   const eyeScaleY = isBlinking ? 0.12 : isSleepy ? 0.58 : mood === 'happy' ? 0.85 : 1;
 
-  const haloClass = isAsleep
+  const haloClass = celebrating
+    ? 'bg-[#FFD07A]/45 animate-pulse'
+    : isAsleep
     ? 'bg-[#73634B]/20'
     : isSleepy
     ? 'bg-[#B07538]/24'
@@ -141,7 +147,9 @@ export function MissMinutes({
       onClick={handleClick}
       aria-label="Interactuar con Miss Minutes"
       title={
-        isAsleep
+        celebrating
+          ? '¡Feliz Año Nuevo! Toca para otro deseo'
+          : isAsleep
           ? 'Miss Minutes está durmiendo (toca para despertarla)'
           : 'Pulsa para escuchar un mensaje de Miss Minutes'
       }
@@ -497,6 +505,17 @@ export function MissMinutes({
             stroke="#241509"
             strokeWidth="3.2"
           />
+        ) : celebrating ? (
+          <g>
+            <path
+              d="M90 135 Q120 168 150 135 Q144 162 120 162 Q96 162 90 135 Z"
+              fill="#3A160B"
+              stroke="#241509"
+              strokeWidth="3.2"
+              strokeLinejoin="round"
+            />
+            <path d="M105 155 Q120 148 135 155 Q120 162 105 155 Z" fill="#E86E38" />
+          </g>
         ) : (
           <path
             d="M94 139 Q120 161 146 139"
@@ -505,6 +524,32 @@ export function MissMinutes({
             strokeWidth="4"
             strokeLinecap="round"
           />
+        )}
+
+        {/* Festive New Year party hat & golden sparkles (Jan 1, 00:00-00:14:59) */}
+        {celebrating && (
+          <g aria-hidden="true">
+            <g transform="rotate(-14 120 52)">
+              <path
+                d="M98 54 L120 6 L142 54 Z"
+                fill="#D95335"
+                stroke="#241509"
+                strokeWidth="3.6"
+                strokeLinejoin="round"
+              />
+              <path d="M104 42 L136 42" stroke="#FFD580" strokeWidth="4" />
+              <path d="M111 26 L129 26" stroke="#FFF3DC" strokeWidth="3.2" />
+              <circle cx="120" cy="6" r="6.5" fill="#FFD580" stroke="#241509" strokeWidth="2.8" />
+            </g>
+            <g fill="#FFD580">
+              <circle cx="38" cy="54" r="3.4" className="animate-pulse" />
+              <circle cx="204" cy="48" r="3.8" className="animate-pulse" />
+              <circle cx="200" cy="96" r="2.6" fill="#FFF3DC" />
+              <circle cx="42" cy="112" r="2.8" fill="#FF7043" />
+              <path d="M188 26 L191 34 L199 37 L191 40 L188 48 L185 40 L177 37 L185 34 Z" />
+              <path d="M52 28 L54 34 L60 36 L54 38 L52 44 L50 38 L44 36 L50 34 Z" fill="#FFF3DC" />
+            </g>
+          </g>
         )}
 
         {/* Floating Zzz when asleep (23:00 - 06:59) */}

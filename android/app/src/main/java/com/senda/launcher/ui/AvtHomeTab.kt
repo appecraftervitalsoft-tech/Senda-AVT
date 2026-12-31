@@ -87,7 +87,8 @@ fun AvtHomeTab(
     onLaunchApp: (String) -> Unit,
     onLongPressPin: (InstalledApp) -> Unit,
     loadIcon: (String) -> ImageBitmap?,
-    onLongPressDockApp: (InstalledApp, Int) -> Unit = { app, _ -> onLongPressPin(app) }
+    onLongPressDockApp: (InstalledApp, Int) -> Unit = { app, _ -> onLongPressPin(app) },
+    isNewYear: Boolean = false
 ) {
     val scrollState = rememberScrollState()
     val pendingBranches = remember(branches) { sortBranchesByTime(branches).filter { !it.completed } }
@@ -215,6 +216,7 @@ fun AvtHomeTab(
                         speaking = missBubble != null,
                         weatherVibe = weatherVibe,
                         timeState = missTimeState,
+                        celebrating = isNewYear,
                         onClick = onMissClick
                     )
                     androidx.compose.animation.AnimatedVisibility(
@@ -226,8 +228,12 @@ fun AvtHomeTab(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xF21B140C))
-                                .border(1.dp, AvtColors.Amber.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                                .background(if (isNewYear) Color(0xF52A190C) else Color(0xF21B140C))
+                                .border(
+                                    1.dp,
+                                    if (isNewYear) Color(0xCCFFD580) else AvtColors.Amber.copy(alpha = 0.6f),
+                                    RoundedCornerShape(6.dp)
+                                )
                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text(

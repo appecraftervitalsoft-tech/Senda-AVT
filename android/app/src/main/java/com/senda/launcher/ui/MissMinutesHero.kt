@@ -44,10 +44,11 @@ fun MissMinutesHero(
     speaking: Boolean = false,
     weatherVibe: AvtWeatherVibe = AvtWeatherVibe.NEUTRAL,
     timeState: AvtMissTimeState = AvtMissTimeState.AFTERNOON,
+    celebrating: Boolean = false,
     onClick: () -> Unit
 ) {
-    val isAsleep = timeState == AvtMissTimeState.ASLEEP && !speaking
-    val isSleepy = timeState == AvtMissTimeState.SLEEPY || (timeState == AvtMissTimeState.ASLEEP && speaking)
+    val isAsleep = !celebrating && timeState == AvtMissTimeState.ASLEEP && !speaking
+    val isSleepy = !celebrating && (timeState == AvtMissTimeState.SLEEPY || (timeState == AvtMissTimeState.ASLEEP && speaking))
     val infinite = rememberInfiniteTransition(label = "miss_minutes")
     val floatY by infinite.animateFloat(
         initialValue = -4f,
@@ -158,6 +159,7 @@ fun MissMinutesHero(
 
             // Weather & time-of-day reactive halo glow behind clock body
             val haloColor = when {
+                celebrating -> Color(0x88FFD07A)
                 isAsleep -> Color(0x2E73634B)
                 isSleepy -> Color(0x3DB07538)
                 weatherVibe == AvtWeatherVibe.SUNNY -> Color(0x70FFA938)
@@ -246,6 +248,7 @@ fun MissMinutesHero(
 
             // Left arm (still when asleep, slower when sleepy, waving when awake)
             val armAngle = when {
+                celebrating -> waveDeg * 1.45f
                 isAsleep -> -18f
                 isSleepy -> waveDeg * 0.35f - 6f
                 else -> waveDeg
@@ -462,11 +465,56 @@ fun MissMinutesHero(
                 mouthPath.moveTo(106f * s, 145f * s)
                 mouthPath.cubicTo(114f * s, 142f * s, 126f * s, 142f * s, 134f * s, 145f * s)
                 drawPath(mouthPath, ink, style = Stroke(3.8f * s, cap = StrokeCap.Round))
+            } else if (celebrating) {
+                mouthPath.reset()
+                mouthPath.moveTo(90f * s, 135f * s)
+                mouthPath.cubicTo(110f * s, 141f * s, 130f * s, 141f * s, 150f * s, 135f * s)
+                mouthPath.cubicTo(144f * s, 164f * s, 96f * s, 164f * s, 90f * s, 135f * s)
+                mouthPath.close()
+                drawPath(mouthPath, Color(0xFF3A160B))
+                drawPath(mouthPath, ink, style = Stroke(3.2f * s, join = StrokeJoin.Round))
+
+                tonguePath.reset()
+                tonguePath.moveTo(105f * s, 155f * s)
+                tonguePath.cubicTo(115f * s, 148f * s, 125f * s, 148f * s, 135f * s, 155f * s)
+                tonguePath.cubicTo(125f * s, 162f * s, 115f * s, 162f * s, 105f * s, 155f * s)
+                tonguePath.close()
+                drawPath(tonguePath, Color(0xFFE86E38))
             } else {
                 mouthPath.reset()
                 mouthPath.moveTo(94f * s, 139f * s)
                 mouthPath.cubicTo(108f * s, 157f * s, 132f * s, 157f * s, 146f * s, 139f * s)
                 drawPath(mouthPath, ink, style = Stroke(4.1f * s, cap = StrokeCap.Round))
+            }
+
+            // Festive New Year party hat & golden sparkles (Jan 1, 00:00-00:14:59)
+            if (celebrating) {
+                rotate(degrees = -14f, pivot = Offset(120f * s, 52f * s)) {
+                    val hatPath = Path().apply {
+                        moveTo(98f * s, 54f * s)
+                        lineTo(120f * s, 6f * s)
+                        lineTo(142f * s, 54f * s)
+                        close()
+                    }
+                    drawPath(hatPath, Color(0xFFD95335))
+                    drawPath(hatPath, ink, style = Stroke(3.5f * s, join = StrokeJoin.Round))
+                    drawLine(Color(0xFFFFD580), Offset(104f * s, 42f * s), Offset(136f * s, 42f * s), 4f * s, StrokeCap.Round)
+                    drawLine(cream, Offset(111f * s, 26f * s), Offset(129f * s, 26f * s), 3.2f * s, StrokeCap.Round)
+                    drawCircle(Color(0xFFFFD580), radius = 6.5f * s, center = Offset(120f * s, 6f * s))
+                    drawCircle(ink, radius = 6.5f * s, center = Offset(120f * s, 6f * s), style = Stroke(2.6f * s))
+                }
+                val pulseAlpha = (0.55f + 0.45f * kotlin.math.sin(weatherPhase * 6.28318f)).coerceIn(0.35f, 1f)
+                listOf(
+                    Triple(38f, 54f, 3.6f) to Color(0xFFFFD580),
+                    Triple(204f, 48f, 4.0f) to Color(0xFFFFD580),
+                    Triple(200f, 96f, 2.8f) to cream,
+                    Triple(42f, 112f, 3.0f) to Color(0xFFFF7043),
+                    Triple(186f, 30f, 3.2f) to cream,
+                    Triple(54f, 34f, 3.0f) to Color(0xFFFFD580)
+                ).forEach { (geom, col) ->
+                    val (sx, sy, sr) = geom
+                    drawCircle(col.copy(alpha = pulseAlpha), radius = sr * s, center = Offset(sx * s, sy * s))
+                }
             }
 
             // Floating "Zzz" strokes when asleep (23:00 - 06:59)

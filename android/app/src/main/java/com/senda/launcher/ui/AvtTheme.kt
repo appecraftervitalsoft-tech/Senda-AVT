@@ -375,3 +375,21 @@ fun getMissMinutesQuoteForHour(hour: Int, index: Int): String {
     }
     return pool[index % pool.size]
 }
+
+fun isNewYearCelebration(cal: java.util.Calendar): Boolean {
+    return cal.get(java.util.Calendar.MONTH) == java.util.Calendar.JANUARY &&
+        cal.get(java.util.Calendar.DAY_OF_MONTH) == 1 &&
+        cal.get(java.util.Calendar.HOUR_OF_DAY) == 0 &&
+        cal.get(java.util.Calendar.MINUTE) < 15
+}
+
+fun getNewYearQuote(year: Int, index: Int): String {
+    val pool = listOf(
+        "¡Feliz Año Nuevo $year! Que esta nueva línea temporal sea épica.",
+        "¡Brindemos por $year! Ni la AVT podría podar este festejo.",
+        "¡Bienvenido $year! Cero divergencias malas, puro éxito este año.",
+        "¡Feliz $year, cariño! Esta noche hasta yo dejo de regañarte.",
+        "¡Chispas, confeti y $year! A cumplir tus metas en esta nueva rama."
+    )
+    return pool[index % pool.size]
+}

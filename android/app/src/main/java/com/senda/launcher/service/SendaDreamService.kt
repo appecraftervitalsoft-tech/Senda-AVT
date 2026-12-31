@@ -15,7 +15,9 @@ import com.senda.launcher.data.LauncherPrefs
 import com.senda.launcher.model.LauncherSettings
 import com.senda.launcher.model.LauncherThemeMode
 import com.senda.launcher.model.WeatherInfo
+import com.senda.launcher.ui.isNewYearCelebration
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.cos
@@ -31,17 +33,30 @@ class SendaDreamService : DreamService() {
     private var currentSettings = LauncherSettings()
     private var cachedWeather: WeatherInfo? = null
     private var tickCount = 0
+    private var animFrame = 0
 
     private val tickRunnable = object : Runnable {
         override fun run() {
-            tickCount++
-            try {
-                currentSettings = prefs.loadSettings()
-                cachedWeather = prefs.loadCachedWeather()
-            } catch (_: Throwable) {
+            val cal = Calendar.getInstance()
+            val celebrating = isNewYearCelebration(cal)
+            if (celebrating) {
+                animFrame++
+                if (animFrame % 450 == 1) {
+                    tickCount++
+                }
+            } else {
+                tickCount++
             }
-            dreamView?.updateState(currentSettings, cachedWeather, tickCount)
-            handler.postDelayed(this, 15_000L)
+            isScreenBright = celebrating
+            if (!celebrating || animFrame % 300 == 1) {
+                try {
+                    currentSettings = prefs.loadSettings()
+                    cachedWeather = prefs.loadCachedWeather()
+                } catch (_: Throwable) {
+                }
+            }
+            dreamView?.updateState(currentSettings, cachedWeather, tickCount, celebrating, animFrame)
+            handler.postDelayed(this, if (celebrating) 33L else 15_000L)
         }
     }
 
@@ -58,8 +73,10 @@ class SendaDreamService : DreamService() {
         } catch (_: Throwable) {
         }
 
+        val celebratingNow = isNewYearCelebration(Calendar.getInstance())
+        isScreenBright = celebratingNow
         val view = DreamClockWeatherView(this).apply {
-            updateState(currentSettings, cachedWeather, tickCount)
+            updateState(currentSettings, cachedWeather, tickCount, celebratingNow, animFrame)
         }
         dreamView = view
         setContentView(view)
@@ -86,9 +103,14 @@ class SendaDreamService : DreamService() {
         private var settings = LauncherSettings()
         private var weather: WeatherInfo? = null
         private var step = 0
+        private var celebrating = false
+        private var frame = 0
 
         private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val fireworkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            strokeCap = Paint.Cap.ROUND
+        }
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeCap = Paint.Cap.ROUND
@@ -96,10 +118,18 @@ class SendaDreamService : DreamService() {
         }
         private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        fun updateState(nextSettings: LauncherSettings, nextWeather: WeatherInfo?, tick: Int) {
+        fun updateState(
+            nextSettings: LauncherSettings,
+            nextWeather: WeatherInfo?,
+            tick: Int,
+            isCelebrating: Boolean = false,
+            animFrame: Int = 0
+        ) {
             settings = nextSettings
             weather = nextWeather
             step = tick
+            celebrating = isCelebrating
+            frame = animFrame
             invalidate()
         }
 
@@ -126,6 +156,10 @@ class SendaDreamService : DreamService() {
 
             bgPaint.color = bgColor
             canvas.drawRect(0f, 0f, w, h, bgPaint)
+
+            if (celebrating) {
+                drawDreamFireworks(canvas, w, h, frame)
+            }
 
             // Desplazamiento sutil anti-quemado OLED
             val driftX = ((step % 5) - 2) * dp(4f)
@@ -293,15 +327,91 @@ class SendaDreamService : DreamService() {
                 }
             }
 
-            // Sugerencia discreta al pie
+            // Sugerencia discreta o saludo de Año Nuevo al pie
             textPaint.typeface = typeface
             textPaint.textAlign = Paint.Align.CENTER
-            textPaint.color = mutedColor
-            textPaint.alpha = 120
-            textPaint.textSize = sp(11f)
-            canvas.drawText("Toca la pantalla para salir del salvapantallas", w * 0.50f, h - dp(24f), textPaint)
+            if (celebrating) {
+                val yr = Calendar.getInstance().get(Calendar.YEAR)
+                textPaint.color = 0xFFFFD580.toInt()
+                textPaint.alpha = 240
+                textPaint.textSize = sp(19f)
+                canvas.drawText("¡Feliz Año Nuevo $yr!", w * 0.50f, dp(42f), textPaint)
+                textPaint.color = mutedColor
+                textPaint.alpha = 180
+                textPaint.textSize = sp(12f)
+                canvas.drawText("Que esta nueva línea temporal sea épica · Toca para salir", w * 0.50f, h - dp(24f), textPaint)
+            } else {
+                textPaint.color = mutedColor
+                textPaint.alpha = 120
+                textPaint.textSize = sp(11f)
+                canvas.drawText("Toca la pantalla para salir del salvapantallas", w * 0.50f, h - dp(24f), textPaint)
+            }
 
             canvas.restore()
+        }
+
+        private fun drawDreamFireworks(canvas: Canvas, w: Float, h: Float, frameNum: Int) {
+            val minDim = min(w, h)
+            val master = (frameNum % 115) / 115f
+            val bursts = listOf(
+                Triple(0.20f, 0.24f, 0.00f) to (0xFFFFD580.toInt() to 0xFFF4A340.toInt()),
+                Triple(0.80f, 0.26f, 0.34f) to (0xFFFF7043.toInt() to 0xFFFFE6B0.toInt()),
+                Triple(0.50f, 0.18f, 0.62f) to (0xFFFFF3DC.toInt() to 0xFFE88528.toInt()),
+                Triple(0.15f, 0.58f, 0.80f) to (0xFFFFAE6B.toInt() to 0xFFFFD580.toInt()),
+                Triple(0.85f, 0.60f, 0.18f) to (0xFFF4A340.toInt() to 0xFFFF8A65.toInt())
+            )
+            val rays = 14
+            bursts.forEach { (geom, colors) ->
+                val (xf, yf, offset) = geom
+                val (primary, secondary) = colors
+                val p = (master + offset) % 1f
+                val cx = w * xf
+                val targetY = h * yf
+                if (p < 0.26f) {
+                    val lt = p / 0.26f
+                    val ry = h * 0.85f + (targetY - h * 0.85f) * lt
+                    fireworkPaint.style = Paint.Style.STROKE
+                    fireworkPaint.strokeWidth = dp(2.2f)
+                    fireworkPaint.color = primary
+                    fireworkPaint.alpha = (140 * (1f - lt * 0.3f)).toInt().coerceIn(0, 255)
+                    canvas.drawLine(cx, ry, cx, ry + dp(22f), fireworkPaint)
+                    fireworkPaint.style = Paint.Style.FILL
+                    fireworkPaint.color = 0xFFFFF7E6.toInt()
+                    fireworkPaint.alpha = 230
+                    canvas.drawCircle(cx, ry, dp(3f), fireworkPaint)
+                } else {
+                    val bt = (p - 0.26f) / 0.74f
+                    val eased = 1f - (1f - bt) * (1f - bt)
+                    val maxR = minDim * 0.18f
+                    val alpha = (((1f - bt) * 1.15f).coerceIn(0f, 1f) * 235).toInt()
+                    val gravity = bt * bt * minDim * 0.08f
+                    for (i in 0 until rays) {
+                        val angle = (i * 2.0 * Math.PI / rays) + (offset * 2.0)
+                        val dx = cos(angle).toFloat()
+                        val dy = sin(angle).toFloat()
+                        val outerR = maxR * eased
+                        val innerR = (outerR - maxR * 0.25f).coerceAtLeast(0f)
+                        val col = if (i % 2 == 0) primary else secondary
+                        fireworkPaint.color = col
+                        fireworkPaint.style = Paint.Style.STROKE
+                        fireworkPaint.strokeWidth = dp(2f)
+                        fireworkPaint.alpha = (alpha * 0.55f).toInt()
+                        canvas.drawLine(
+                            cx + dx * innerR, targetY + dy * innerR + gravity * 0.65f,
+                            cx + dx * outerR, targetY + dy * outerR + gravity,
+                            fireworkPaint
+                        )
+                        fireworkPaint.style = Paint.Style.FILL
+                        fireworkPaint.alpha = alpha
+                        canvas.drawCircle(
+                            cx + dx * outerR,
+                            targetY + dy * outerR + gravity,
+                            dp(2.6f * (1f - bt * 0.45f)).coerceAtLeast(dp(1.1f)),
+                            fireworkPaint
+                        )
+                    }
+                }
+            }
         }
 
         private fun drawMetric(

@@ -268,10 +268,16 @@ fun LauncherScreen(
     val weatherVibe = remember(weather?.condition, settings.showWeather) {
         if (settings.showWeather) classifyWeatherVibe(weather?.condition) else AvtWeatherVibe.NEUTRAL
     }
-    val currentHour = remember(currentTimeMillis) {
-        Calendar.getInstance().apply { timeInMillis = currentTimeMillis }.get(Calendar.HOUR_OF_DAY)
+    val currentCal = remember(currentTimeMillis) {
+        Calendar.getInstance().apply { timeInMillis = currentTimeMillis }
     }
+    val currentHour = currentCal.get(Calendar.HOUR_OF_DAY)
+    val currentYear = currentCal.get(Calendar.YEAR)
+    val isNewYear = isNewYearCelebration(currentCal)
     val missTimeState = remember(currentHour) { resolveMissTimeState(currentHour) }
+    val visibleMissBubble = missBubble ?: if (isNewYear) {
+        "¡Feliz Año Nuevo $currentYear! Que esta nueva línea temporal sea épica."
+    } else null
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val view = LocalView.current
@@ -357,6 +363,10 @@ fun LauncherScreen(
                 )
         )
 
+        if (isNewYear && activeTab == AvtTab.INICIO) {
+            AvtNewYearFireworks()
+        }
+
         if ((isLandscape || isDeskMode) && activeTab == AvtTab.INICIO) {
             AvtDeskStation(
                 timeText = timeText,
@@ -413,9 +423,12 @@ fun LauncherScreen(
                             useVectorIcons = avtState.previewVectorIcons,
                             weatherVibe = weatherVibe,
                             missTimeState = missTimeState,
-                            missBubble = missBubble,
+                            missBubble = visibleMissBubble,
                             onMissClick = {
-                                if (missTapCount == 0 && settings.showWeather) {
+                                if (isNewYear) {
+                                    missBubble = getNewYearQuote(currentYear, quoteIndex)
+                                    quoteIndex += 1
+                                } else if (missTapCount == 0 && settings.showWeather) {
                                     missBubble = if (missTimeState == AvtMissTimeState.ASLEEP) {
                                         "Zzz... ${formatMissMinutesWeather(weather, settings.weatherFahrenheit)}"
                                     } else {
@@ -456,7 +469,8 @@ fun LauncherScreen(
                             onLaunchApp = onLaunchApp,
                             onLongPressPin = { app -> optionsApp = app to null },
                             onLongPressDockApp = { app, slot -> optionsApp = app to slot },
-                            loadIcon = loadIcon
+                            loadIcon = loadIcon,
+                            isNewYear = isNewYear
                         )
 
                         AvtTab.APPS -> AvtAppsTab(
