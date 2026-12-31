@@ -51,7 +51,9 @@ fun AvtCardsSection(
     onLongPressPin: (InstalledApp) -> Unit,
     loadIcon: (String) -> ImageBitmap?,
     modifier: Modifier = Modifier,
-    useVectorIcons: Boolean = false
+    useVectorIcons: Boolean = false,
+    searchQuery: String = "",
+    onClearSearch: () -> Unit = {}
 ) {
     var editingCardId by remember { mutableStateOf<String?>(null) }
     var titleDraft by remember { mutableStateOf("") }
@@ -378,6 +380,27 @@ fun AvtCardsSection(
             }
         }
     } else {
+        val trimmedQuery = searchQuery.trim()
+        val filteredCards = remember(customCards, appsByPkg, trimmedQuery) {
+            if (trimmedQuery.isEmpty()) {
+                customCards.map { card -> card to card.packageNames.mapNotNull { appsByPkg[it] } }
+            } else {
+                customCards.mapNotNull { card ->
+                    val allCardApps = card.packageNames.mapNotNull { appsByPkg[it] }
+                    val titleMatches = card.title.contains(trimmedQuery, ignoreCase = true)
+                    val matchingApps = allCardApps.filter { app ->
+                        app.label.contains(trimmedQuery, ignoreCase = true) ||
+                            app.category.labelEs.contains(trimmedQuery, ignoreCase = true)
+                    }
+                    when {
+                        titleMatches -> card to allCardApps
+                        matchingApps.isNotEmpty() -> card to matchingApps
+                        else -> null
+                    }
+                }
+            }
+        }
+
         LazyColumn(
             modifier = modifier,
             contentPadding = PaddingValues(top = 12.dp, bottom = 20.dp),
@@ -390,7 +413,7 @@ fun AvtCardsSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${customCards.size} ${if (customCards.size == 1) "tarjeta" else "tarjetas"}",
+                        text = "${filteredCards.size} ${if (filteredCards.size == 1) "tarjeta" else "tarjetas"}",
                         color = AvtColors.Gold,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace
@@ -454,9 +477,37 @@ fun AvtCardsSection(
                         }
                     }
                 }
+            } else if (filteredCards.isEmpty()) {
+                item(key = "cards_no_results") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xDB18120B))
+                            .border(1.dp, AvtColors.Border, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 20.dp, vertical = 26.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Sin resultados",
+                            color = AvtColors.Cream,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(1.dp, AvtColors.Border, RoundedCornerShape(6.dp))
+                                .clickable(onClick = onClearSearch)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Text("Limpiar búsqueda", color = AvtColors.AmberBright, fontSize = 12.sp)
+                        }
+                    }
+                }
             } else {
-                items(customCards, key = { "card_${it.id}" }) { card ->
-                    val cardApps = card.packageNames.mapNotNull { appsByPkg[it] }
+                items(filteredCards, key = { "card_${it.first.id}" }) { (card, cardApps) ->
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

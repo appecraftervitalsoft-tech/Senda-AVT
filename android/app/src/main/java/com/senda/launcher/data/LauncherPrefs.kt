@@ -251,7 +251,9 @@ class LauncherPrefs(context: Context) {
                 windKmh = if (prefs.contains("wx_wind")) safeInt("wx_wind", 0) else null,
                 pressureHpa = if (prefs.contains("wx_press")) safeInt("wx_press", 1013) else null,
                 tempMinCelsius = if (prefs.contains("wx_min")) safeInt("wx_min", 15) else null,
-                tempMaxCelsius = if (prefs.contains("wx_max")) safeInt("wx_max", 25) else null
+                tempMaxCelsius = if (prefs.contains("wx_max")) safeInt("wx_max", 25) else null,
+                cloudCoverPercent = if (prefs.contains("wx_cloud")) safeInt("wx_cloud", 0) else null,
+                precipProbPercent = if (prefs.contains("wx_precip_prob")) safeInt("wx_precip_prob", 0) else null
             )
         } catch (_: Throwable) {
             null
@@ -271,6 +273,8 @@ class LauncherPrefs(context: Context) {
             if (info.pressureHpa != null) editor.putInt("wx_press", info.pressureHpa) else editor.remove("wx_press")
             if (info.tempMinCelsius != null) editor.putInt("wx_min", info.tempMinCelsius) else editor.remove("wx_min")
             if (info.tempMaxCelsius != null) editor.putInt("wx_max", info.tempMaxCelsius) else editor.remove("wx_max")
+            if (info.cloudCoverPercent != null) editor.putInt("wx_cloud", info.cloudCoverPercent) else editor.remove("wx_cloud")
+            if (info.precipProbPercent != null) editor.putInt("wx_precip_prob", info.precipProbPercent) else editor.remove("wx_precip_prob")
             editor.apply()
         } catch (_: Throwable) {
         }

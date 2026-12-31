@@ -101,7 +101,9 @@ data class WeatherInfo(
     val windKmh: Int? = null,
     val pressureHpa: Int? = null,
     val tempMinCelsius: Int? = null,
-    val tempMaxCelsius: Int? = null
+    val tempMaxCelsius: Int? = null,
+    val cloudCoverPercent: Int? = null,
+    val precipProbPercent: Int? = null
 )
 
 data class AppNotificationItem(

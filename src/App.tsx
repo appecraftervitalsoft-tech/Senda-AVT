@@ -145,8 +145,36 @@ export default function App() {
   const [editingApp, setEditingApp] = useState<LauncherApp | null>(null);
   const [isPinnedPickerOpen, setIsPinnedPickerOpen] = useState(false);
   const [dockPickerSlot, setDockPickerSlot] = useState<number | null>(null);
+  const [appMenuTarget, setAppMenuTarget] = useState<{
+    app: LauncherApp;
+    dockSlotIndex: number | null;
+  } | null>(null);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressTriggeredRef = useRef(false);
+
+  const getAppPressHandlers = (app: LauncherApp, dockSlotIndex: number | null = null) => ({
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      setAppMenuTarget({ app, dockSlotIndex });
+    },
+    onPointerDown: () => {
+      longPressTriggeredRef.current = false;
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTriggeredRef.current = true;
+        setAppMenuTarget({ app, dockSlotIndex });
+      }, 500);
+    },
+    onPointerUp: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+    onPointerLeave: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+    onPointerCancel: () => {
+      if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+    },
+  });
 
   // Miss Minutes state (first tap shows live weather + feels-like, next taps cycle sarcastic quotes)
   const [quoteIndex, setQuoteIndex] = useState(0);
@@ -621,8 +649,14 @@ export default function App() {
     () => new Set(pinnedRowApps.map((a) => a.id)),
     [pinnedRowApps]
   );
+  const dockIdSet = useMemo(
+    () => new Set(dockApps.map((a) => a.id)),
+    [dockApps]
+  );
   const recentRowApps = useMemo(() => {
-    const candidates = state.apps.filter((a) => !pinnedIdSet.has(a.id));
+    const candidates = state.apps.filter(
+      (a) => !pinnedIdSet.has(a.id) && !dockIdSet.has(a.id)
+    );
     const sorted = [...candidates].sort((a, b) => {
       const timeA = a.lastLaunchedAt ? Date.parse(a.lastLaunchedAt) : 0;
       const timeB = b.lastLaunchedAt ? Date.parse(b.lastLaunchedAt) : 0;
@@ -630,7 +664,7 @@ export default function App() {
       return b.launches - a.launches;
     });
     return sorted.slice(0, 4);
-  }, [state.apps, pinnedIdSet]);
+  }, [state.apps, pinnedIdSet, dockIdSet]);
   const pendingBranches = useMemo(
     () => sortBranchesByTime(state.branches).filter((b) => !b.completed),
     [state.branches]
@@ -712,19 +746,9 @@ export default function App() {
           </div>
         </div>
 
-        {/* Minimal Inicio top controls: Apps icon (left) + small Gear icon (right) */}
+        {/* Minimal Inicio top control: small Gear icon (right) */}
         {activeView === 'inicio' ? (
-          <div className="mx-auto flex h-12 max-w-5xl items-center justify-between px-4 sm:px-6">
-            <button
-              type="button"
-              onClick={() => handleNavigate('aplicaciones')}
-              aria-label="Abrir aplicaciones"
-              title="Apps"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E88528]/25 bg-[#18120B]/70 text-[#C9A25E] backdrop-blur-md transition-colors hover:border-[#F4A340]/60 hover:text-[#F4A340]"
-            >
-              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-            </button>
-
+          <div className="mx-auto flex h-12 max-w-5xl items-center justify-end px-4 sm:px-6">
             <button
               type="button"
               onClick={() => handleNavigate('ajustes')}
@@ -902,7 +926,14 @@ export default function App() {
                     <button
                       key={app.id}
                       type="button"
-                      onClick={() => handleLaunchApp(app)}
+                      {...getAppPressHandlers(app, null)}
+                      onClick={() => {
+                        if (longPressTriggeredRef.current) {
+                          longPressTriggeredRef.current = false;
+                          return;
+                        }
+                        handleLaunchApp(app);
+                      }}
                       className="group flex flex-col items-center gap-1.5 focus:outline-none"
                     >
                       <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 group-hover:border-[#F4A340]/80 group-hover:text-[#FFD694] sm:h-15 sm:w-15">
@@ -936,7 +967,14 @@ export default function App() {
                   <button
                     key={app.id}
                     type="button"
-                    onClick={() => handleLaunchApp(app)}
+                    {...getAppPressHandlers(app, null)}
+                    onClick={() => {
+                      if (longPressTriggeredRef.current) {
+                        longPressTriggeredRef.current = false;
+                        return;
+                      }
+                      handleLaunchApp(app);
+                    }}
                     className="group flex flex-col items-center gap-1.5 focus:outline-none"
                   >
                     <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[18px] border border-[#DAAF72]/22 text-[#E5B874] transition-all duration-150 group-hover:border-[#F4A340]/75 group-hover:text-[#FFD694] sm:h-15 sm:w-15">
@@ -1074,6 +1112,7 @@ export default function App() {
               onUpdateCards={(cards) =>
                 setState((current) => ({ ...current, cards }))
               }
+              onOpenOptions={(app) => setAppMenuTarget({ app, dockSlotIndex: null })}
             />
           </div>
         )}
@@ -1134,8 +1173,8 @@ export default function App() {
           aria-label="Dock fijo personalizable"
           className="fixed bottom-3 left-1/2 z-40 w-[calc(100%-2rem)] max-w-md -translate-x-1/2"
         >
-          <div className="flex items-center justify-around rounded-[24px] border border-[#E88528]/32 bg-[#1B130B]/94 px-3 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.6)] backdrop-blur-md">
-            {[0, 1, 2, 3].map((slotIndex) => {
+          <div className="flex items-center justify-around gap-1.5 rounded-[24px] border border-[#E88528]/32 bg-[#1B130B]/94 px-2.5 py-2.5 shadow-[0_14px_34px_rgba(0,0,0,0.6)] backdrop-blur-md">
+            {[0, 1].map((slotIndex) => {
               const app = dockApps[slotIndex];
               if (!app) {
                 return (
@@ -1144,7 +1183,7 @@ export default function App() {
                     type="button"
                     onClick={() => setDockPickerSlot(slotIndex)}
                     aria-label={`Asignar app al dock ${slotIndex + 1}`}
-                    className="flex h-13 w-13 items-center justify-center rounded-[16px] border border-dashed border-[#E88528]/35 text-[#C9A25E] transition-colors hover:border-[#F4A340] hover:text-[#F4A340] sm:h-14 sm:w-14"
+                    className="flex h-12 w-12 items-center justify-center rounded-[16px] border border-dashed border-[#E88528]/35 text-[#C9A25E] transition-colors hover:border-[#F4A340] hover:text-[#F4A340] sm:h-13 sm:w-13"
                   >
                     <Plus className="h-5 w-5" aria-hidden="true" />
                   </button>
@@ -1154,30 +1193,7 @@ export default function App() {
                 <button
                   key={app.id}
                   type="button"
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    setDockPickerSlot(slotIndex);
-                  }}
-                  onPointerDown={() => {
-                    longPressTriggeredRef.current = false;
-                    if (longPressTimerRef.current) {
-                      window.clearTimeout(longPressTimerRef.current);
-                    }
-                    longPressTimerRef.current = window.setTimeout(() => {
-                      longPressTriggeredRef.current = true;
-                      setDockPickerSlot(slotIndex);
-                    }, 500);
-                  }}
-                  onPointerUp={() => {
-                    if (longPressTimerRef.current) {
-                      window.clearTimeout(longPressTimerRef.current);
-                    }
-                  }}
-                  onPointerLeave={() => {
-                    if (longPressTimerRef.current) {
-                      window.clearTimeout(longPressTimerRef.current);
-                    }
-                  }}
+                  {...getAppPressHandlers(app, slotIndex)}
                   onClick={() => {
                     if (longPressTriggeredRef.current) {
                       longPressTriggeredRef.current = false;
@@ -1186,10 +1202,57 @@ export default function App() {
                     handleLaunchApp(app);
                   }}
                   aria-label={app.name}
-                  title={`${app.name} (mantén o clic derecho para cambiar)`}
-                  className="avt-icon-tile flex h-13 w-13 items-center justify-center rounded-[16px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 hover:border-[#F4A340]/85 hover:text-[#FFD694] sm:h-14 sm:w-14"
+                  title={`${app.name} (mantén o clic derecho para opciones)`}
+                  className="avt-icon-tile flex h-12 w-12 items-center justify-center rounded-[16px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 hover:border-[#F4A340]/85 hover:text-[#FFD694] sm:h-13 sm:w-13"
                 >
-                  <AppIcon icon={app.icon} className="h-6 w-6" />
+                  <AppIcon icon={app.icon} className="h-5.5 w-5.5" />
+                </button>
+              );
+            })}
+
+            {/* Center All Applications button */}
+            <button
+              type="button"
+              onClick={() => handleNavigate('aplicaciones')}
+              aria-label="Todas las aplicaciones"
+              title="Todas las aplicaciones"
+              className="flex h-12 w-12 items-center justify-center rounded-[16px] border border-[#E88528] bg-[#281C11] text-[#F4A340] shadow-[0_0_16px_rgba(232,133,40,0.22)] transition-all duration-150 hover:bg-[#332315] hover:text-[#FFD694] sm:h-13 sm:w-13"
+            >
+              <LayoutGrid className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            {[2, 3].map((slotIndex) => {
+              const app = dockApps[slotIndex];
+              if (!app) {
+                return (
+                  <button
+                    key={`dock-empty-${slotIndex}`}
+                    type="button"
+                    onClick={() => setDockPickerSlot(slotIndex)}
+                    aria-label={`Asignar app al dock ${slotIndex + 1}`}
+                    className="flex h-12 w-12 items-center justify-center rounded-[16px] border border-dashed border-[#E88528]/35 text-[#C9A25E] transition-colors hover:border-[#F4A340] hover:text-[#F4A340] sm:h-13 sm:w-13"
+                  >
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                );
+              }
+              return (
+                <button
+                  key={app.id}
+                  type="button"
+                  {...getAppPressHandlers(app, slotIndex)}
+                  onClick={() => {
+                    if (longPressTriggeredRef.current) {
+                      longPressTriggeredRef.current = false;
+                      return;
+                    }
+                    handleLaunchApp(app);
+                  }}
+                  aria-label={app.name}
+                  title={`${app.name} (mantén o clic derecho para opciones)`}
+                  className="avt-icon-tile flex h-12 w-12 items-center justify-center rounded-[16px] border border-[#E88528]/35 text-[#F4A340] transition-all duration-150 hover:border-[#F4A340]/85 hover:text-[#FFD694] sm:h-13 sm:w-13"
+                >
+                  <AppIcon icon={app.icon} className="h-5.5 w-5.5" />
                 </button>
               );
             })}
@@ -1292,6 +1355,111 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* App Options Menu Modal */}
+      {appMenuTarget && (() => {
+        const currentApp =
+          state.apps.find((a) => a.id === appMenuTarget.app.id) ?? appMenuTarget.app;
+        const isPinned = pinnedIdSet.has(currentApp.id);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Opciones de ${currentApp.name}`}
+            onClick={() => setAppMenuTarget(null)}
+          >
+            <div
+              className="w-full max-w-xs space-y-2 rounded-md border border-[#E88528]/45 bg-[#1B130B] p-4 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-3 border-b border-[#DAAF72]/15 pb-3">
+                <span className="avt-icon-tile flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] border border-[#E88528]/35 text-[#F4A340]">
+                  <AppIcon icon={currentApp.icon} className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-base font-semibold text-[#F5DFBC]">
+                    {currentApp.name}
+                  </p>
+                  <p className="font-mono text-[11px] text-[#C9A25E]">{currentApp.category}</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAppMenuTarget(null);
+                  handleLaunchApp(currentApp);
+                }}
+                className="flex w-full items-center justify-between rounded-sm border border-[#DAAF72]/15 bg-[#21180F] px-3.5 py-2.5 text-sm font-medium text-[#F4A340] hover:border-[#E88528]/60"
+              >
+                <span>Abrir</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleTogglePinnedSlot(currentApp.id);
+                  setAppMenuTarget(null);
+                }}
+                className="flex w-full items-center justify-between rounded-sm border border-[#DAAF72]/15 bg-[#21180F] px-3.5 py-2.5 text-sm font-medium text-[#F5DFBC] hover:border-[#E88528]/60"
+              >
+                <span>{isPinned ? 'Quitar de fijadas' : 'Fijar en Inicio'}</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-70" />
+              </button>
+
+              {appMenuTarget.dockSlotIndex !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const slot = appMenuTarget.dockSlotIndex!;
+                    setAppMenuTarget(null);
+                    setDockPickerSlot(slot);
+                  }}
+                  className="flex w-full items-center justify-between rounded-sm border border-[#DAAF72]/15 bg-[#21180F] px-3.5 py-2.5 text-sm font-medium text-[#F5DFBC] hover:border-[#E88528]/60"
+                >
+                  <span>Cambiar espacio del dock</span>
+                  <ArrowRight className="h-3.5 w-3.5 opacity-70" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAppMenuTarget(null);
+                  setEditingApp(currentApp);
+                  setIsModalOpen(true);
+                }}
+                className="flex w-full items-center justify-between rounded-sm border border-[#DAAF72]/15 bg-[#21180F] px-3.5 py-2.5 text-sm font-medium text-[#F5DFBC] hover:border-[#E88528]/60"
+              >
+                <span>Editar</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-70" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setAppMenuTarget(null);
+                  handleDeleteApp(currentApp.id);
+                }}
+                className="flex w-full items-center justify-between rounded-sm border border-[#D95335]/25 bg-[#21180F] px-3.5 py-2.5 text-sm font-medium text-[#FF9E88] hover:border-[#D95335]/60"
+              >
+                <span>Eliminar</span>
+                <ArrowRight className="h-3.5 w-3.5 opacity-70" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAppMenuTarget(null)}
+                className="mt-1 w-full rounded-sm border border-[#DAAF72]/20 bg-[#2A1F14]/70 py-2 text-xs font-medium text-[#C9A25E] hover:text-[#F5DFBC]"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Add / Edit App Modal */}
       <AppModal

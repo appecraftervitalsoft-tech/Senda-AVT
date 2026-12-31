@@ -218,16 +218,27 @@ class SendaDreamService : DreamService() {
                     "$minT° / $maxT°"
                 } else "—"
                 val pressValue = wx?.pressureHpa?.let { "$it hPa" } ?: "—"
-                val colW = (w * 0.38f) / 3f
+                val cloudValue = wx?.cloudCoverPercent?.let { "$it%" } ?: "—"
+                val precipValue = wx?.precipProbPercent?.let { "$it%" }
+                val colW = (w * 0.40f) / 3f
 
                 drawMetric(canvas, "Sensación", feelsValue, rightStartX, metricsY, fgColor, mutedColor, typeface)
                 drawMetric(canvas, "Humedad", humValue, rightStartX + colW, metricsY, fgColor, mutedColor, typeface)
                 drawMetric(canvas, "Viento", windValue, rightStartX + colW * 2f, metricsY, fgColor, mutedColor, typeface)
 
-                val metricsY2 = metricsY + dp(44f)
-                val colW2 = (w * 0.38f) / 2f
+                val metricsY2 = metricsY + dp(42f)
                 drawMetric(canvas, "Mín / Máx", minMaxValue, rightStartX, metricsY2, fgColor, mutedColor, typeface)
-                drawMetric(canvas, "Presión", pressValue, rightStartX + colW2, metricsY2, fgColor, mutedColor, typeface)
+                drawMetric(canvas, "Presión", pressValue, rightStartX + colW, metricsY2, fgColor, mutedColor, typeface)
+                drawMetric(canvas, "Nubosidad", cloudValue, rightStartX + colW * 2f, metricsY2, fgColor, mutedColor, typeface)
+
+                if (precipValue != null) {
+                    textPaint.typeface = typeface
+                    textPaint.textAlign = Paint.Align.LEFT
+                    textPaint.color = mutedColor
+                    textPaint.alpha = 185
+                    textPaint.textSize = sp(11f)
+                    canvas.drawText("Prob. lluvia: $precipValue", rightStartX, metricsY2 + dp(38f), textPaint)
+                }
             } else {
                 // Diseño vertical compacto si el salvapantallas arranca en vertical
                 val cx = w * 0.50f
@@ -269,6 +280,15 @@ class SendaDreamService : DreamService() {
                         textPaint.alpha = 200
                         textPaint.textSize = sp(12f)
                         canvas.drawText(details, cx, cy + dp(94f), textPaint)
+                    }
+                    val cloudP = wx.cloudCoverPercent?.let { "Nub $it%" }
+                    val precipP = wx.precipProbPercent?.let { "Lluvia $it%" }
+                    val details2 = listOfNotNull(cloudP, precipP).joinToString("  ·  ")
+                    if (details2.isNotBlank()) {
+                        textPaint.color = mutedColor
+                        textPaint.alpha = 185
+                        textPaint.textSize = sp(11f)
+                        canvas.drawText(details2, cx, cy + dp(114f), textPaint)
                     }
                 }
             }

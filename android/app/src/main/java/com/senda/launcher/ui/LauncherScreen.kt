@@ -1,8 +1,11 @@
 package com.senda.launcher.ui
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -118,6 +121,7 @@ fun LauncherScreen(
     var activeTab by remember { mutableStateOf(if (isDrawerOpen) AvtTab.APPS else AvtTab.INICIO) }
     var searchQuery by remember { mutableStateOf("") }
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    var optionsApp by remember { mutableStateOf<Pair<InstalledApp, Int?>?>(null) }
 
     // Miss Minutes speech bubble state
     var quoteIndex by remember { mutableIntStateOf(0) }
@@ -223,7 +227,7 @@ fun LauncherScreen(
     val statusTimeText = runCatching { statusTimeFormat.format(now) }.getOrDefault(timeText)
     val dateLabel = runCatching { dateFormat.format(now).replaceFirstChar { it.uppercase() } }.getOrDefault("")
 
-    // Separate rows: 4 pinned apps + 4 most recently used apps strictly excluding the pinned ones
+    // Separate rows: 4 pinned apps + 4 dock apps + 4 recents strictly excluding both pinned and dock
     val visibleApps = remember(apps) { apps.filter { !it.isHidden } }
     val pinnedRowApps = remember(visibleApps) {
         visibleApps.filter { it.isPinned }.take(4)
@@ -231,20 +235,26 @@ fun LauncherScreen(
     val pinnedSet = remember(pinnedRowApps) {
         pinnedRowApps.map { it.packageName }.toSet()
     }
-    val recentRowApps = remember(recentApps, visibleApps, pinnedSet) {
+    val effectiveDock = remember(dockApps, visibleApps) {
+        if (dockApps.isNotEmpty()) dockApps.take(4) else visibleApps.take(4)
+    }
+    val dockSet = remember(effectiveDock) {
+        effectiveDock.map { it.packageName }.toSet()
+    }
+    val excludedFromRecents = remember(pinnedSet, dockSet) {
+        pinnedSet + dockSet
+    }
+    val recentRowApps = remember(recentApps, visibleApps, excludedFromRecents) {
         val result = LinkedHashMap<String, InstalledApp>()
         recentApps
-            .filter { !it.isHidden && it.packageName !in pinnedSet }
+            .filter { !it.isHidden && it.packageName !in excludedFromRecents }
             .forEach { if (result.size < 4) result.putIfAbsent(it.packageName, it) }
         if (result.size < 4) {
             visibleApps
-                .filter { it.packageName !in pinnedSet && it.packageName !in result }
+                .filter { it.packageName !in excludedFromRecents && it.packageName !in result }
                 .forEach { if (result.size < 4) result.putIfAbsent(it.packageName, it) }
         }
         result.values.take(4)
-    }
-    val effectiveDock = remember(dockApps, visibleApps) {
-        if (dockApps.isNotEmpty()) dockApps.take(4) else visibleApps.take(4)
     }
     val notifCountByPkg = remember(notifications) {
         notifications.groupingBy { it.packageName }.eachCount()
@@ -444,7 +454,8 @@ fun LauncherScreen(
                             },
                             onClockClick = onClockClick,
                             onLaunchApp = onLaunchApp,
-                            onLongPressPin = handlePinToggle,
+                            onLongPressPin = { app -> optionsApp = app to null },
+                            onLongPressDockApp = { app, slot -> optionsApp = app to slot },
                             loadIcon = loadIcon
                         )
 
@@ -463,7 +474,7 @@ fun LauncherScreen(
                             monochromeIcons = avtState.monochromeIcons,
                             notifCountByPkg = notifCountByPkg,
                             onLaunchApp = onLaunchApp,
-                            onLongPressPin = handlePinToggle,
+                            onLongPressPin = { app -> optionsApp = app to null },
                             loadIcon = loadIcon,
                             useVectorIcons = avtState.previewVectorIcons
                         )
@@ -592,6 +603,70 @@ fun LauncherScreen(
                 )
             }
         }
+
+        // App Options Dialog on long-press
+        optionsApp?.let { (selectedApp, slotIndex) ->
+            val currentApp = apps.firstOrNull { it.packageName == selectedApp.packageName } ?: selectedApp
+            AvtAppOptionsDialog(
+                app = currentApp,
+                customCards = settings.customCards,
+                dockSlotIndex = slotIndex,
+                monochromeIcons = avtState.monochromeIcons,
+                useVectorIcons = avtState.previewVectorIcons,
+                loadIcon = loadIcon,
+                onDismiss = { optionsApp = null },
+                onOpenApp = { onLaunchApp(currentApp.packageName) },
+                onTogglePin = { handlePinToggle(currentApp) },
+                onToggleInCard = { cardId ->
+                    val nextCards = settings.customCards.map { card ->
+                        if (card.id != cardId) card
+                        else if (card.packageNames.contains(currentApp.packageName)) {
+                            card.copy(packageNames = card.packageNames.filterNot { it == currentApp.packageName })
+                        } else {
+                            card.copy(packageNames = card.packageNames + currentApp.packageName)
+                        }
+                    }
+                    onUpdateSettings(settings.copy(customCards = nextCards))
+                    toastMessage = "Tarjetas actualizadas"
+                },
+                onSwapDockSlot = if (slotIndex != null) {
+                    { onSwapDockSlot(slotIndex) }
+                } else null,
+                onAppInfo = {
+                    val infoPkg = if (currentApp.packageName.startsWith("shortcut:")) {
+                        currentApp.shortcutPackage
+                    } else {
+                        currentApp.packageName
+                    }
+                    if (!infoPkg.isNullOrBlank()) {
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", infoPkg, null)
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        } catch (_: Throwable) {
+                            toastMessage = "No se pudo abrir info"
+                        }
+                    }
+                },
+                onUninstallOrRemove = {
+                    try {
+                        val intent = Intent(
+                            Intent.ACTION_DELETE,
+                            Uri.parse("package:${currentApp.packageName}")
+                        ).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(intent)
+                    } catch (_: Throwable) {
+                        toastMessage = "No se pudo desinstalar"
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -694,6 +769,11 @@ private fun AvtDeskStation(
         "—"
     }
     val pressureText = weather?.pressureHpa?.let { "$it hPa" } ?: "—"
+    val cloudText = weather?.cloudCoverPercent?.let { "$it%" } ?: "—"
+    val precipText = weather?.precipProbPercent?.let { "$it%" }
+    val updatedText = weather?.let {
+        runCatching { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(it.updatedAtMillis)) }.getOrNull()
+    }
 
     Column(
         modifier = Modifier
@@ -852,6 +932,19 @@ private fun AvtDeskStation(
                 ) {
                     AvtDeskMetricCell(label = "Mín / Máx", value = minMaxText, modifier = Modifier.weight(1f))
                     AvtDeskMetricCell(label = "Presión", value = pressureText, modifier = Modifier.weight(1f))
+                    AvtDeskMetricCell(label = "Nubosidad", value = cloudText, modifier = Modifier.weight(1f))
+                }
+                val footerParts = buildList {
+                    if (precipText != null) add("Prob. lluvia: $precipText")
+                    if (!updatedText.isNullOrBlank()) add("Act. $updatedText")
+                }
+                if (footerParts.isNotEmpty()) {
+                    Text(
+                        text = footerParts.joinToString("  ·  "),
+                        color = AvtColors.Gold.copy(alpha = 0.85f),
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
                 }
             }
         }

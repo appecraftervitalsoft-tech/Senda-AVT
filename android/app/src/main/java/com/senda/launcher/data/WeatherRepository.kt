@@ -39,7 +39,7 @@ class WeatherRepository(private val context: Context) {
             }
 
             val baseUrl =
-                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
+                "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,surface_pressure,cloud_cover&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto"
             val modelSuffix = source.apiModel?.let { "&models=$it" } ?: ""
             val body = httpGet(baseUrl + modelSuffix) ?: httpGet(baseUrl) ?: return@withContext null
 
@@ -60,14 +60,22 @@ class WeatherRepository(private val context: Context) {
                 current.getDouble("surface_pressure").roundToInt()
             } else null
 
+            val cloudCover = if (current.has("cloud_cover") && !current.isNull("cloud_cover")) {
+                current.getDouble("cloud_cover").roundToInt()
+            } else null
+
             val daily = root.optJSONObject("daily")
             val minArr = daily?.optJSONArray("temperature_2m_min")
             val maxArr = daily?.optJSONArray("temperature_2m_max")
+            val precipArr = daily?.optJSONArray("precipitation_probability_max")
             val tempMinC = if (minArr != null && minArr.length() > 0 && !minArr.isNull(0)) {
                 minArr.getDouble(0).roundToInt()
             } else null
             val tempMaxC = if (maxArr != null && maxArr.length() > 0 && !maxArr.isNull(0)) {
                 maxArr.getDouble(0).roundToInt()
+            } else null
+            val precipProb = if (precipArr != null && precipArr.length() > 0 && !precipArr.isNull(0)) {
+                precipArr.getDouble(0).roundToInt()
             } else null
 
             WeatherInfo(
@@ -80,7 +88,9 @@ class WeatherRepository(private val context: Context) {
                 windKmh = wind,
                 pressureHpa = pressure,
                 tempMinCelsius = tempMinC,
-                tempMaxCelsius = tempMaxC
+                tempMaxCelsius = tempMaxC,
+                cloudCoverPercent = cloudCover,
+                precipProbPercent = precipProb
             )
         } catch (_: Throwable) {
             null

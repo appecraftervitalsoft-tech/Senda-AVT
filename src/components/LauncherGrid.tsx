@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
@@ -30,6 +30,7 @@ interface LauncherGridProps {
   onDelete: (id: string) => void;
   onAddNew: () => void;
   onUpdateCards: (cards: AppCard[]) => void;
+  onOpenOptions?: (app: LauncherApp) => void;
 }
 
 const FILTER_OPTIONS: FilterOption[] = ['Todas', 'Favoritas', ...APP_CATEGORIES];
@@ -47,6 +48,7 @@ export function LauncherGrid({
   onDelete,
   onAddNew,
   onUpdateCards,
+  onOpenOptions,
 }: LauncherGridProps) {
   const [activeFilter, setActiveFilter] = useState<FilterOption>('Todas');
   const [editingMode, setEditingMode] = useState(false);
@@ -54,6 +56,35 @@ export function LauncherGrid({
   const [cardTitleDraft, setCardTitleDraft] = useState('');
   const [cardAppIdsDraft, setCardAppIdsDraft] = useState<string[]>([]);
   const [cardPickerQuery, setCardPickerQuery] = useState('');
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const getPressHandlers = (app: LauncherApp) => ({
+    onContextMenu: (e: React.MouseEvent) => {
+      if (!onOpenOptions) return;
+      e.preventDefault();
+      onOpenOptions(app);
+    },
+    onPointerDown: () => {
+      if (!onOpenOptions) return;
+      longPressTriggeredRef.current = false;
+      clearLongPress();
+      longPressTimerRef.current = window.setTimeout(() => {
+        longPressTriggeredRef.current = true;
+        onOpenOptions(app);
+      }, 500);
+    },
+    onPointerUp: clearLongPress,
+    onPointerLeave: clearLongPress,
+    onPointerCancel: clearLongPress,
+  });
 
   const filteredApps = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -76,6 +107,27 @@ export function LauncherGrid({
       .sort((a, b) => a.name.localeCompare(b.name, 'es'));
   }, [apps, activeFilter, searchQuery]);
 
+  const filteredCards = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return cards
+      .map((card) => {
+        const allCardApps = card.appIds
+          .map((id) => apps.find((a) => a.id === id))
+          .filter((a): a is LauncherApp => Boolean(a));
+        if (!query) return { card, cardApps: allCardApps };
+        const titleMatches = card.title.toLowerCase().includes(query);
+        const matchingApps = allCardApps.filter(
+          (a) =>
+            a.name.toLowerCase().includes(query) ||
+            a.category.toLowerCase().includes(query)
+        );
+        if (titleMatches) return { card, cardApps: allCardApps };
+        if (matchingApps.length > 0) return { card, cardApps: matchingApps };
+        return null;
+      })
+      .filter((entry): entry is { card: AppCard; cardApps: LauncherApp[] } => entry !== null);
+  }, [cards, apps, searchQuery]);
+
   return (
     <section aria-label="Cajón de aplicaciones" className="space-y-5">
       {/* Toolbar */}
@@ -89,7 +141,7 @@ export function LauncherGrid({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Buscar apps..."
+            placeholder={viewMode === 'cards' ? 'Buscar tarjetas o apps...' : 'Buscar apps...'}
             aria-label="Buscar apps"
             className="h-10 w-full rounded-sm border border-[#DAAF72]/25 bg-[#18120B]/95 pl-9 pr-3 text-sm text-[#F5DFBC] placeholder:text-[#8E7350] focus:border-[#E88528] focus:outline-none"
           />
@@ -366,12 +418,20 @@ export function LauncherGrid({
               Crear tarjeta
             </button>
           </div>
+        ) : filteredCards.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-md border border-[#DAAF72]/15 bg-[#18120B]/70 px-6 py-12 text-center">
+            <p className="font-display text-xl text-[#F5DFBC]">Sin resultados</p>
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              className="rounded-sm border border-[#DAAF72]/25 px-4 py-1.5 text-xs text-[#F5DFBC] hover:bg-[#2A1F14]"
+            >
+              Restablecer búsqueda
+            </button>
+          </div>
         ) : (
           <div className="space-y-4">
-            {cards.map((card) => {
-              const cardApps = card.appIds
-                .map((id) => apps.find((a) => a.id === id))
-                .filter((a): a is LauncherApp => Boolean(a));
+            {filteredCards.map(({ card, cardApps }) => {
               return (
                 <div
                   key={card.id}
@@ -407,7 +467,14 @@ export function LauncherGrid({
                         <button
                           key={app.id}
                           type="button"
-                          onClick={() => onLaunch(app)}
+                          {...getPressHandlers(app)}
+                          onClick={() => {
+                            if (longPressTriggeredRef.current) {
+                              longPressTriggeredRef.current = false;
+                              return;
+                            }
+                            onLaunch(app);
+                          }}
                           className="group flex flex-col items-center gap-1.5"
                         >
                           <span className="avt-icon-tile flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#E88528]/30 text-[#F4A340] group-hover:border-[#F4A340]">
@@ -466,7 +533,15 @@ export function LauncherGrid({
 
               <button
                 type="button"
-                onClick={() => (editingMode ? onEdit(app) : onLaunch(app))}
+                {...getPressHandlers(app)}
+                onClick={() => {
+                  if (longPressTriggeredRef.current) {
+                    longPressTriggeredRef.current = false;
+                    return;
+                  }
+                  if (editingMode) onEdit(app);
+                  else onLaunch(app);
+                }}
                 className="flex w-full flex-col items-center gap-2 focus:outline-none"
               >
                 <span className="avt-icon-tile relative flex h-14 w-14 items-center justify-center rounded-[16px] border border-[#E88528]/28 text-[#F4A340] transition-all duration-150 group-hover:border-[#F4A340]/75 group-hover:text-[#FFD592] sm:h-16 sm:w-16">
@@ -493,7 +568,14 @@ export function LauncherGrid({
             >
               <button
                 type="button"
-                onClick={() => onLaunch(app)}
+                {...getPressHandlers(app)}
+                onClick={() => {
+                  if (longPressTriggeredRef.current) {
+                    longPressTriggeredRef.current = false;
+                    return;
+                  }
+                  onLaunch(app);
+                }}
                 className="flex min-w-0 flex-1 items-center gap-3 text-left"
               >
                 <span className="avt-icon-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[#E88528]/28 text-[#F4A340]">

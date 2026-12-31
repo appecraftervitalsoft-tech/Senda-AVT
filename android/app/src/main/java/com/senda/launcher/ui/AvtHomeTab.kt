@@ -86,7 +86,8 @@ fun AvtHomeTab(
     onClockClick: () -> Unit,
     onLaunchApp: (String) -> Unit,
     onLongPressPin: (InstalledApp) -> Unit,
-    loadIcon: (String) -> ImageBitmap?
+    loadIcon: (String) -> ImageBitmap?,
+    onLongPressDockApp: (InstalledApp, Int) -> Unit = { app, _ -> onLongPressPin(app) }
 ) {
     val scrollState = rememberScrollState()
     val pendingBranches = remember(branches) { sortBranchesByTime(branches).filter { !it.completed } }
@@ -156,24 +157,12 @@ fun AvtHomeTab(
                 .padding(top = 6.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Subtle top utility corners: small Apps grid (left) & small Settings gear (right)
+            // Subtle top utility corner: small Settings gear (right)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0x8018120B))
-                        .border(1.dp, Color(0x33DAAF72), RoundedCornerShape(10.dp))
-                        .clickable(onClick = onOpenAppsTab),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AvtGridIcon(tint = AvtColors.Gold, size = 16.dp)
-                }
-
                 Box(
                     modifier = Modifier
                         .size(34.dp)
@@ -298,7 +287,7 @@ fun AvtHomeTab(
                             tileSize = 56.dp,
                             loadIcon = loadIcon,
                             onClick = { onLaunchApp(app.packageName) },
-                            onLongClick = onEditPinnedApps,
+                            onLongClick = { onLongPressPin(app) },
                             modifier = Modifier.weight(1f)
                         )
                     } else {
@@ -512,22 +501,22 @@ fun AvtHomeTab(
                     .clip(RoundedCornerShape(24.dp))
                     .background(Color(0xF01B130B))
                     .border(1.dp, Color(0x52E88528), RoundedCornerShape(24.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                for (slotIndex in 0 until 4) {
+                for (slotIndex in 0 until 2) {
                     val app = dockApps.getOrNull(slotIndex)
                     if (app != null) {
                         AvtSquircleIcon(
                             packageName = app.packageName,
                             fallbackInitial = app.label.take(1).uppercase(),
                             monochromeIcons = monochromeIcons,
-                            size = 52.dp,
+                            size = 48.dp,
                             badgeCount = notifCountByPkg[app.packageName] ?: 0,
                             loadIcon = loadIcon,
                             onClick = { onLaunchApp(app.packageName) },
-                            onLongClick = { onSwapDockSlot(slotIndex) },
+                            onLongClick = { onLongPressDockApp(app, slotIndex) },
                             appLabel = app.label,
                             category = app.category,
                             useVectorIcons = useVectorIcons
@@ -535,14 +524,58 @@ fun AvtHomeTab(
                     } else {
                         Box(
                             modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(17.dp))
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(Color(0x9918120B))
-                                .border(1.dp, Color(0x47E88528), RoundedCornerShape(17.dp))
+                                .border(1.dp, Color(0x47E88528), RoundedCornerShape(16.dp))
                                 .clickable { onSwapDockSlot(slotIndex) },
                             contentAlignment = Alignment.Center
                         ) {
-                            AvtPlusIcon(tint = AvtColors.AmberBright.copy(alpha = 0.8f), size = 20.dp)
+                            AvtPlusIcon(tint = AvtColors.AmberBright.copy(alpha = 0.8f), size = 18.dp)
+                        }
+                    }
+                }
+
+                // Center button: All Applications
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFF281C11))
+                        .border(1.2.dp, AvtColors.Amber, RoundedCornerShape(16.dp))
+                        .clickable(onClick = onOpenAppsTab),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AvtGridIcon(tint = AvtColors.AmberBright, size = 20.dp)
+                }
+
+                for (slotIndex in 2 until 4) {
+                    val app = dockApps.getOrNull(slotIndex)
+                    if (app != null) {
+                        AvtSquircleIcon(
+                            packageName = app.packageName,
+                            fallbackInitial = app.label.take(1).uppercase(),
+                            monochromeIcons = monochromeIcons,
+                            size = 48.dp,
+                            badgeCount = notifCountByPkg[app.packageName] ?: 0,
+                            loadIcon = loadIcon,
+                            onClick = { onLaunchApp(app.packageName) },
+                            onLongClick = { onLongPressDockApp(app, slotIndex) },
+                            appLabel = app.label,
+                            category = app.category,
+                            useVectorIcons = useVectorIcons
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0x9918120B))
+                                .border(1.dp, Color(0x47E88528), RoundedCornerShape(16.dp))
+                                .clickable { onSwapDockSlot(slotIndex) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AvtPlusIcon(tint = AvtColors.AmberBright.copy(alpha = 0.8f), size = 18.dp)
                         }
                     }
                 }

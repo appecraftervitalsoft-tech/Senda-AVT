@@ -155,25 +155,9 @@ fun AvtAppsTab(
             }
         }
 
-        if (viewMode == AvtAppsViewMode.CARDS) {
-            AvtCardsSection(
-                apps = apps,
-                customCards = customCards,
-                monochromeIcons = monochromeIcons,
-                notifCountByPkg = notifCountByPkg,
-                onUpdateCustomCards = onUpdateCustomCards,
-                onLaunchApp = onLaunchApp,
-                onLongPressPin = onLongPressPin,
-                loadIcon = loadIcon,
-                useVectorIcons = useVectorIcons,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
-            return@Column
-        }
-
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Search Row
+        // Search Row (visible across Cuadrícula, Lista y Tarjetas)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -188,7 +172,11 @@ fun AvtAppsTab(
             Spacer(modifier = Modifier.width(8.dp))
             Box(modifier = Modifier.weight(1f)) {
                 if (searchQuery.isEmpty()) {
-                    Text(text = "Buscar apps...", color = AvtColors.Placeholder, fontSize = 14.sp)
+                    Text(
+                        text = if (viewMode == AvtAppsViewMode.CARDS) "Buscar tarjetas o apps..." else "Buscar apps...",
+                        color = AvtColors.Placeholder,
+                        fontSize = 14.sp
+                    )
                 }
                 BasicTextField(
                     value = searchQuery,
@@ -207,6 +195,24 @@ fun AvtAppsTab(
                     modifier = Modifier.clickable { onSearchQueryChange("") }
                 )
             }
+        }
+
+        if (viewMode == AvtAppsViewMode.CARDS) {
+            AvtCardsSection(
+                apps = apps,
+                customCards = customCards,
+                monochromeIcons = monochromeIcons,
+                notifCountByPkg = notifCountByPkg,
+                onUpdateCustomCards = onUpdateCustomCards,
+                onLaunchApp = onLaunchApp,
+                onLongPressPin = onLongPressPin,
+                loadIcon = loadIcon,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                useVectorIcons = useVectorIcons,
+                searchQuery = searchQuery,
+                onClearSearch = { onSearchQueryChange("") }
+            )
+            return@Column
         }
 
         // Category tabs
